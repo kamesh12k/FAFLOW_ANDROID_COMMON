@@ -110,6 +110,22 @@ class AlterAssignmentOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class IncomingSubstitutionOut(BaseModel):
+    assignment_id: int
+    leave_request_id: int
+    date: date
+    day_order: int
+    period_number: int
+    class_name: str | None = None
+    subject_name: str | None = None
+    reason: str
+    original_teacher: UserOut
+    is_locked: bool
+    is_expired: bool
+    response_status: str
+    assigned_at: datetime
+
+
 class LeaveOut(BaseModel):
     id: int
     teacher_id: int

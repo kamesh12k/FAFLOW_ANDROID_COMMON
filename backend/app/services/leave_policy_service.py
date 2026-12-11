@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, extract
 from fastapi import HTTPException, status
 
+from app.core.security import effective_department_id, effective_user_role
 from app.models.leave_policy import (
     LeavePolicy,
     TeacherLeaveBalance,
@@ -475,9 +476,15 @@ def adjust_balance_admin(
     if not teacher:
         raise HTTPException(status_code=404, detail="Teacher not found.")
 
-    # Department Isolation: HOD can only adjust teachers in their own department
-    if admin_user.role == Role.admin and admin_user.department_id:
-        if teacher.department_id != admin_user.department_id:
+    # Department Isolation: HOD / scoped Admin can only adjust teachers in their own department
+    eff_role = effective_user_role(admin_user)
+    actor_dept = effective_department_id(admin_user)
+    if eff_role not in {"SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE", "ADMIN", "HOD"}:
+        raise HTTPException(status_code=403, detail="Unauthorized to adjust leave balances.")
+    if eff_role in {"ADMIN", "HOD"}:
+        if (actor_dept is None and getattr(admin_user, "role", None) == Role.system_admin) or (
+            actor_dept is not None and teacher.department_id != actor_dept
+        ):
             raise HTTPException(status_code=403, detail="You can only manage leave balances for your own department.")
 
     ay = get_current_academic_year()

@@ -1,9 +1,9 @@
 from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Body, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Body, UploadFile, File, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_current_user, require_admin, _effective_role
 from app.models.user import User, Role
 from app.models.class_ import Class
 from app.models.student import Student
@@ -25,14 +25,22 @@ from app.services.student_import_service import StudentImportService
 router = APIRouter(prefix="", tags=["Class Roll Configuration & Rollover"])
 
 
-def verify_class_access(current_user: User, target_class: Class):
+def verify_class_access(current_user: User, target_class: Class, request: Request = None):
     """Enforces that System Admins can manage any class, while Department Admins (HODs) are restricted
     strictly to classes belonging to their own department. Teachers have no management rights.
     """
-    if current_user.is_system_admin:
+    eff = _effective_role(request, current_user)
+    if eff == "SYSTEM_ADMIN":
         return
-    if current_user.role == Role.admin:
-        if current_user.department_id and current_user.department_id != target_class.department_id:
+    if eff in ("ADMIN", "HOD"):
+        req_dept = getattr(getattr(request, "state", None), "active_department_id", None) if request is not None else None
+        dept_id = req_dept if isinstance(req_dept, int) and not isinstance(req_dept, bool) else current_user.department_id
+        if dept_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="A department context is required to configure class roll numbers.",
+            )
+        if dept_id != target_class.department_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: You can only configure classes within your own department."
@@ -108,6 +116,7 @@ def get_class_roll_rule(
 def create_or_update_roll_rule(
     class_id: int,
     payload: ClassRollRuleCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -115,7 +124,7 @@ def create_or_update_roll_rule(
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
 
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     ay = EffectiveMembershipService.get_or_resolve_academic_year(db, payload.academic_year_id)
 
@@ -181,6 +190,7 @@ def create_or_update_roll_rule(
 def add_roll_exception(
     class_id: int,
     payload: ClassRollExceptionCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -188,7 +198,7 @@ def add_roll_exception(
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
 
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     ay = EffectiveMembershipService.get_or_resolve_academic_year(db)
     rule = (
@@ -269,6 +279,7 @@ def add_roll_exception(
 def delete_roll_exception(
     class_id: int,
     exception_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -276,7 +287,7 @@ def delete_roll_exception(
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
 
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     ex = db.query(ClassRollException).filter(ClassRollException.id == exception_id).first()
     if not ex:
@@ -303,13 +314,14 @@ def update_student_in_class(
     class_id: int,
     student_id: int,
     payload: StudentUpdateInClass,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     target_class = db.query(Class).filter(Class.id == class_id).first()
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
@@ -376,13 +388,14 @@ def update_student_in_class(
 def delete_student_from_class(
     class_id: int,
     student_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     target_class = db.query(Class).filter(Class.id == class_id).first()
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     student = db.query(Student).filter(Student.id == student_id).first()
     if not student:
@@ -465,13 +478,14 @@ def delete_student_from_class(
 @router.post("/classes/{class_id}/roster/clear-all", response_model=ClearRosterOut, status_code=status.HTTP_200_OK)
 def clear_all_class_students(
     class_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     target_class = db.query(Class).filter(Class.id == class_id).first()
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     # 1. Clear all roll rules and exceptions for this class
     rules = db.query(ClassRollRule).filter(ClassRollRule.class_id == class_id).all()
@@ -514,6 +528,7 @@ def clear_all_class_students(
 @router.delete("/classes/{class_id}/roll-rule", status_code=status.HTTP_200_OK)
 def delete_class_roll_rule(
     class_id: int,
+    request: Request,
     academic_year_id: Optional[int] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -521,7 +536,7 @@ def delete_class_roll_rule(
     target_class = db.query(Class).filter(Class.id == class_id).first()
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     ay = EffectiveMembershipService.get_or_resolve_academic_year(db, academic_year_id)
     rule = (
@@ -542,6 +557,7 @@ def delete_class_roll_rule(
 @router.post("/classes/{class_id}/students/import/preview", response_model=BulkStudentImportPreviewOut)
 def preview_student_import(
     class_id: int,
+    request: Request,
     content: str = Body(..., embed=True),
     academic_year_id: Optional[int] = Query(None),
     current_user: User = Depends(get_current_user),
@@ -551,7 +567,7 @@ def preview_student_import(
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
 
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     return StudentImportService.parse_and_validate(db, content, class_id, academic_year_id)
 
@@ -560,6 +576,7 @@ def preview_student_import(
 def commit_student_import(
     class_id: int,
     payload: BulkStudentImportCommitRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -567,7 +584,7 @@ def commit_student_import(
     if not target_class:
         raise HTTPException(status_code=404, detail="Class not found")
 
-    verify_class_access(current_user, target_class)
+    verify_class_access(current_user, target_class, request)
 
     return StudentImportService.commit_import(
         db, class_id, payload.rows, current_user, payload.academic_year_id
@@ -577,16 +594,25 @@ def commit_student_import(
 # 5. Academic Year Rollover Endpoints
 @router.post("/academic-years/rollover/preview", response_model=AcademicYearRolloverPreviewOut)
 def preview_academic_year_rollover(
+    request: Request,
     from_year_id: int = Query(...),
     to_year_id: int = Query(...),
     department_id: Optional[int] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # If Department Admin, enforce their department
-    if current_user.role == Role.admin:
-        department_id = current_user.department_id
-    elif not current_user.is_system_admin:
+    eff = _effective_role(request, current_user)
+    # If Department Admin or HOD, enforce their department
+    if eff in ("ADMIN", "HOD"):
+        req_dept = getattr(getattr(request, "state", None), "active_department_id", None) if request is not None else None
+        dept_id = req_dept if isinstance(req_dept, int) and not isinstance(req_dept, bool) else current_user.department_id
+        if dept_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Department context is required to preview academic rollover.",
+            )
+        department_id = dept_id
+    elif eff != "SYSTEM_ADMIN":
         raise HTTPException(status_code=403, detail="Only System Admins and Department Admins can preview academic rollover.")
 
     return RolloverService.preview_rollover(db, from_year_id, to_year_id, department_id)
@@ -595,7 +621,29 @@ def preview_academic_year_rollover(
 @router.post("/academic-years/rollover/execute", response_model=AcademicYearRolloverResultOut)
 def execute_academic_year_rollover(
     payload: AcademicYearRolloverExecuteRequest,
+    request: Request,
     current_user: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
+    eff = _effective_role(request, current_user)
+    if eff != "SYSTEM_ADMIN":
+        req_dept = getattr(getattr(request, "state", None), "active_department_id", None) if request is not None else None
+        dept_id = req_dept if isinstance(req_dept, int) and not isinstance(req_dept, bool) else current_user.department_id
+        if dept_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Department context is required to execute academic rollover.",
+            )
+        from_ids = [p.from_class_id for p in payload.progressions]
+        if from_ids:
+            classes_by_id = {
+                c.id: c.department_id
+                for c in db.query(Class.id, Class.department_id).filter(Class.id.in_(from_ids)).all()
+            }
+            for cid in from_ids:
+                if classes_by_id.get(cid) != dept_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Access denied: You can only execute rollover for classes within your own department.",
+                    )
     return RolloverService.execute_rollover(db, payload, current_user)

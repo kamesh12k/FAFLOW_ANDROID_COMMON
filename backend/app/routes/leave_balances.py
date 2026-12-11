@@ -1,6 +1,6 @@
 import logging
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,7 @@ from app.core.dependencies import (
     require_admin,
     require_principal_or_system_admin,
     get_tenant_department_id,
+    _effective_role,
 )
 from app.models.user import User, Role
 from app.models.leave_policy import LeavePolicy
@@ -248,15 +249,17 @@ def get_teacher_leave_ledger(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     tenant_dept_id: Optional[int] = Depends(get_tenant_department_id),
+    request: Request = None,
 ):
     """
     Returns the immutable audit ledger of leave balance transactions.
     Teachers can view their own ledger; HODs can view ledgers for staff in their department.
     """
-    if current_user.role == Role.teacher and current_user.id != teacher_id:
+    eff = _effective_role(request, current_user)
+    if eff == "TEACHER" and current_user.id != teacher_id:
         raise HTTPException(status_code=403, detail="You can only view your own leave balance ledger.")
 
-    if current_user.role in (Role.admin, Role.manager) and tenant_dept_id is not None:
+    if eff in ("ADMIN", "HOD", "MANAGER") and tenant_dept_id is not None:
         target_teacher = db.query(User).filter(User.id == teacher_id).first()
         if not target_teacher or target_teacher.department_id != tenant_dept_id:
             raise HTTPException(status_code=403, detail="You can only view ledgers for staff in your department.")
@@ -272,8 +275,9 @@ def get_teacher_leave_ledger_alias(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     tenant_dept_id: Optional[int] = Depends(get_tenant_department_id),
+    request: Request = None,
 ):
-    return get_teacher_leave_ledger(teacher_id, policy_id, limit, db, current_user, tenant_dept_id)
+    return get_teacher_leave_ledger(teacher_id, policy_id, limit, db, current_user, tenant_dept_id, request=request)
 
 
 # ── Administrative Balance Adjustment ──────────────────────────────────────

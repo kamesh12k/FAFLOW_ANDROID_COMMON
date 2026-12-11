@@ -41,7 +41,13 @@ function toSafeMessage(message) {
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
 
-  const addToast = useCallback((message, type = 'success') => {
+  const addToast = useCallback((messageOrObj, maybeType = 'success') => {
+    let message = messageOrObj
+    let type = maybeType
+    if (messageOrObj && typeof messageOrObj === 'object' && !Array.isArray(messageOrObj)) {
+      if (messageOrObj.type) type = messageOrObj.type
+      if (messageOrObj.message) message = messageOrObj.message
+    }
     const safeMessage = toSafeMessage(message)
     const id = Date.now() + Math.random()
     setToasts(prev => [...prev, { id, message: safeMessage, type }])
@@ -55,7 +61,7 @@ export function ToastProvider({ children }) {
   }, [])
 
   return (
-    <ToastContext.Provider value={{ toast: addToast, showToast: addToast }}>
+    <ToastContext.Provider value={{ toast: addToast, showToast: addToast, addToast }}>
       {children}
       {/* Toast Render Portal Container */}
       <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">

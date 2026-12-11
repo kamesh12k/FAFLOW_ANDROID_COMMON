@@ -114,6 +114,9 @@ def bulk_assign_rooms(data: BulkRoomAssignIn, db: Session) -> BulkRoomAssignOut:
 
 
 def update_room(room_id: int, data: RoomUpdate, db: Session) -> Room:
+    from app.services.room_assignment_lock import lock_room_assignment
+    if "primary_class_id" in data.model_fields_set:
+        lock_room_assignment(db)
     room = db.query(Room).filter(Room.id == room_id).first()
     if not room:
         raise HTTPException(status_code=404, detail="Room not found")
@@ -126,6 +129,9 @@ def update_room(room_id: int, data: RoomUpdate, db: Session) -> Room:
         # Clear previous class that pointed to this room
         db.query(Class).filter(Class.default_room_id == room.id).update({Class.default_room_id: None}, synchronize_session=False)
         if new_class_id:
+            db.query(Room).filter(Room.primary_class_id == new_class_id, Room.id != room.id).update(
+                {Room.primary_class_id: None}, synchronize_session=False
+            )
             db.query(Class).filter(Class.id == new_class_id).update({Class.default_room_id: room.id}, synchronize_session=False)
     db.commit()
     db.refresh(room)

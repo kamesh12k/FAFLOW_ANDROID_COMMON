@@ -11073,6 +11073,138 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /campus-duties/next-6-day-orders:
+    get:
+      tags:
+      - Campus Duties
+      summary: Get Next 6 Day Orders
+      description: Returns the next 6 working day orders with coverage stats and current
+        autonomous toggle status.
+      operationId: get_next_6_day_orders_campus_duties_next_6_day_orders_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Start Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Next6DayOrdersResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /campus-duties/autonomous-activate:
+    post:
+      tags:
+      - Campus Duties
+      summary: Autonomous Activate Duties
+      description: 'Autonomous one-click activation:
+
+        Principal/Admin clicks ''Turn ON Discipline/Wing Duty'' -> system automatically
+
+        generates a complete duty schedule for the next 6 day-orders and auto-assigns
+
+        available faculty without timetable conflicts or manual input.'
+      operationId: autonomous_activate_duties_campus_duties_autonomous_activate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutonomousDutyActivateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutonomousDutyActivateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /campus-duties/autonomous-toggle:
+    post:
+      tags:
+      - Campus Duties
+      summary: Toggle Autonomous Duty Schedule
+      description: 'Toggles the autonomous 6-day duty schedule mode for the institution.
+
+        When enabled, automatically generates duties and assigns staff for the next
+        6 day orders.'
+      operationId: toggle_autonomous_duty_schedule_campus_duties_autonomous_toggle_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutonomousDutyToggleRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /campus-duties/auto-assign-all:
+    post:
+      tags:
+      - Campus Duties
+      summary: Auto Assign All For Date
+      operationId: auto_assign_all_for_date_campus_duties_auto_assign_all_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Department-ID
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Department-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DutyAutoAssignRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /campus-duties/{duty_id}:
     get:
       tags:
@@ -11189,138 +11321,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CampusDutyOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /campus-duties/autonomous-activate:
-    post:
-      tags:
-      - Campus Duties
-      summary: Autonomous Activate Duties
-      description: 'Autonomous one-click activation:
-
-        Principal/Admin clicks ''Turn ON Discipline/Wing Duty'' -> system automatically
-
-        generates a complete duty schedule for the next 6 day-orders and auto-assigns
-
-        available faculty without timetable conflicts or manual input.'
-      operationId: autonomous_activate_duties_campus_duties_autonomous_activate_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AutonomousDutyActivateRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AutonomousDutyActivateResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /campus-duties/next-6-day-orders:
-    get:
-      tags:
-      - Campus Duties
-      summary: Get Next 6 Day Orders
-      description: Returns the next 6 working day orders with coverage stats and current
-        autonomous toggle status.
-      operationId: get_next_6_day_orders_campus_duties_next_6_day_orders_get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: start_date
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: string
-            format: date
-          - type: 'null'
-          title: Start Date
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Next6DayOrdersResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /campus-duties/autonomous-toggle:
-    post:
-      tags:
-      - Campus Duties
-      summary: Toggle Autonomous Duty Schedule
-      description: 'Toggles the autonomous 6-day duty schedule mode for the institution.
-
-        When enabled, automatically generates duties and assigns staff for the next
-        6 day orders.'
-      operationId: toggle_autonomous_duty_schedule_campus_duties_autonomous_toggle_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AutonomousDutyToggleRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /campus-duties/auto-assign-all:
-    post:
-      tags:
-      - Campus Duties
-      summary: Auto Assign All For Date
-      operationId: auto_assign_all_for_date_campus_duties_auto_assign_all_post
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: X-Department-ID
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: X-Department-Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DutyAutoAssignRequest'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
         '422':
           description: Validation Error
           content:
@@ -12986,6 +12986,463 @@ paths:
               schema: {}
       security:
       - HTTPBearer: []
+  /data-import/modules:
+    get:
+      tags:
+      - Data Import
+      summary: List Import Modules
+      description: Returns all supported institutional import modules, schemas, prerequisites,
+        and sample rows.
+      operationId: list_import_modules_data_import_modules_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ModuleDefinitionOut'
+                type: array
+                title: Response List Import Modules Data Import Modules Get
+      security:
+      - HTTPBearer: []
+  /data-import/dependency-order:
+    get:
+      tags:
+      - Data Import
+      summary: Get Dependency Sequence
+      description: Returns the recommended topological dependency sequence for clean
+        multi-stage imports.
+      operationId: get_dependency_sequence_data_import_dependency_order_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+                title: Response Get Dependency Sequence Data Import Dependency Order
+                  Get
+      security:
+      - HTTPBearer: []
+  /data-import/modules/{module_id}/template:
+    get:
+      tags:
+      - Data Import
+      summary: Download Module Template
+      description: Generates official schema-synchronized sample spreadsheet templates
+        (.xlsx or .csv).
+      operationId: download_module_template_data_import_modules__module_id__template_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Module Id
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(xlsx|csv)$
+          default: xlsx
+          title: Format
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/dashboard:
+    get:
+      tags:
+      - Data Import
+      summary: Get Import Dashboard
+      description: Returns live database-backed aggregate metrics for the Import Center
+        dashboard.
+      operationId: get_import_dashboard_data_import_dashboard_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportDashboardStatsOut'
+      security:
+      - HTTPBearer: []
+  /data-import/inspect:
+    post:
+      tags:
+      - Data Import
+      summary: Inspect Import File
+      description: Parses an uploaded spreadsheet, extracts columns, returns sample
+        rows and automatic field mappings.
+      operationId: inspect_import_file_data_import_inspect_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_inspect_import_file_data_import_inspect_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportInspectOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /data-import/validate:
+    post:
+      tags:
+      - Data Import
+      summary: Validate Import Data
+      description: Executes full schema, type, foreign-key reference, and duplicate
+        validations against live database.
+      operationId: validate_import_data_data_import_validate_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_validate_import_data_data_import_validate_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportValidateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /data-import/execute:
+    post:
+      tags:
+      - Data Import
+      summary: Execute Import
+      description: Executes the data import batch into PostgreSQL with rollback tracking
+        and row-level auditing.
+      operationId: execute_import_data_import_execute_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_execute_import_data_import_execute_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /data-import/batches:
+    get:
+      tags:
+      - Data Import
+      summary: List Import Batches
+      description: Lists historical import batches with filtering, pagination, and
+        sorting.
+      operationId: list_import_batches_data_import_batches_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module_name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module Name
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportBatchOut'
+                title: Response List Import Batches Data Import Batches Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/batches/{batch_uuid}:
+    get:
+      tags:
+      - Data Import
+      summary: Get Import Batch Details
+      description: Retrieves single batch details, including error logs, summary metrics,
+        and rollback eligibility.
+      operationId: get_import_batch_details_data_import_batches__batch_uuid__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatchDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/batches/{batch_uuid}/rows:
+    get:
+      tags:
+      - Data Import
+      summary: Get Batch Rows
+      description: Retrieves row-level audit outcomes and errors for a specific import
+        batch.
+      operationId: get_batch_rows_data_import_batches__batch_uuid__rows_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Page Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportBatchRowOut'
+                title: Response Get Batch Rows Data Import Batches  Batch Uuid  Rows
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/batches/{batch_uuid}/report:
+    get:
+      tags:
+      - Data Import
+      summary: Download Batch Report
+      description: Generates and downloads a CSV report of row-level execution results
+        and actionable error descriptions.
+      operationId: download_batch_report_data_import_batches__batch_uuid__report_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Uuid
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(all|errors|success|skipped)$
+          default: all
+          title: Type
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/batches/{batch_uuid}/rollback:
+    post:
+      tags:
+      - Data Import
+      summary: Rollback Import Batch
+      description: Safely reverts newly created records belonging to a batch if no
+        downstream records reference them.
+      operationId: rollback_import_batch_data_import_batches__batch_uuid__rollback_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Batch Uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /data-import/saved-mappings:
+    get:
+      tags:
+      - Data Import
+      summary: List Saved Mappings
+      description: Retrieves saved column mapping configurations.
+      operationId: list_saved_mappings_data_import_saved_mappings_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: module_name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SavedMappingOut'
+                title: Response List Saved Mappings Data Import Saved Mappings Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Data Import
+      summary: Save Column Mapping
+      description: Saves a named column mapping configuration for reuse.
+      operationId: save_column_mapping_data_import_saved_mappings_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedMappingCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedMappingOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/health:
     get:
       tags:
@@ -15106,6 +15563,66 @@ components:
       required:
       - file
       title: Body_commit_import_campus_structure_import_commit_post
+    Body_execute_import_api_data_import_execute_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        mapping_config:
+          type: string
+          title: Mapping Config
+        import_mode:
+          type: string
+          title: Import Mode
+          default: insert_only
+        skip_invalid:
+          type: boolean
+          title: Skip Invalid
+          default: true
+        dry_run:
+          type: boolean
+          title: Dry Run
+          default: false
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - mapping_config
+      - file
+      title: Body_execute_import_api_data_import_execute_post
+    Body_execute_import_data_import_execute_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        mapping_config:
+          type: string
+          title: Mapping Config
+        import_mode:
+          type: string
+          title: Import Mode
+          default: insert_only
+        skip_invalid:
+          type: boolean
+          title: Skip Invalid
+          default: true
+        dry_run:
+          type: boolean
+          title: Dry Run
+          default: false
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - mapping_config
+      - file
+      title: Body_execute_import_data_import_execute_post
     Body_import_backup_file_admin_backups_import_post:
       properties:
         file:
@@ -15126,6 +15643,34 @@ components:
       required:
       - file
       title: Body_import_backup_file_api_admin_backups_import_post
+    Body_inspect_import_file_api_data_import_inspect_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - file
+      title: Body_inspect_import_file_api_data_import_inspect_post
+    Body_inspect_import_file_data_import_inspect_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - file
+      title: Body_inspect_import_file_data_import_inspect_post
     Body_preview_student_import_api_classes__class_id__students_import_preview_post:
       properties:
         content:
@@ -15184,6 +15729,42 @@ components:
       required:
       - file
       title: Body_validate_import_campus_structure_import_validate_post
+    Body_validate_import_data_api_data_import_validate_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        mapping_config:
+          type: string
+          title: Mapping Config
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - mapping_config
+      - file
+      title: Body_validate_import_data_api_data_import_validate_post
+    Body_validate_import_data_data_import_validate_post:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        mapping_config:
+          type: string
+          title: Mapping Config
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - module_name
+      - mapping_config
+      - file
+      title: Body_validate_import_data_data_import_validate_post
     BulkBlockAssignDepartmentRequest:
       properties:
         department_id:
@@ -20219,6 +20800,447 @@ components:
       - day_type
       - label
       title: HolidayReportEntry
+    ImportBatchDetailOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        batch_uuid:
+          type: string
+          title: Batch Uuid
+        module_name:
+          type: string
+          title: Module Name
+        file_name:
+          type: string
+          title: File Name
+        file_format:
+          type: string
+          title: File Format
+        file_size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: File Size Bytes
+        import_mode:
+          type: string
+          title: Import Mode
+        status:
+          type: string
+          title: Status
+        total_rows:
+          type: integer
+          title: Total Rows
+        valid_rows:
+          type: integer
+          title: Valid Rows
+        created_count:
+          type: integer
+          title: Created Count
+        updated_count:
+          type: integer
+          title: Updated Count
+        skipped_count:
+          type: integer
+          title: Skipped Count
+        error_count:
+          type: integer
+          title: Error Count
+        warning_count:
+          type: integer
+          title: Warning Count
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        created_by_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By Id
+        options:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Options
+        mapping_config:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Mapping Config
+        summary_report:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Summary Report
+        error_details:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Error Details
+        rollback_eligibility:
+          anyOf:
+          - $ref: '#/components/schemas/RollbackEligibilityOut'
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - batch_uuid
+      - module_name
+      - file_name
+      - file_format
+      - import_mode
+      - status
+      - total_rows
+      - valid_rows
+      - created_count
+      - updated_count
+      - skipped_count
+      - error_count
+      - warning_count
+      - created_at
+      title: ImportBatchDetailOut
+    ImportBatchOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        batch_uuid:
+          type: string
+          title: Batch Uuid
+        module_name:
+          type: string
+          title: Module Name
+        file_name:
+          type: string
+          title: File Name
+        file_format:
+          type: string
+          title: File Format
+        file_size_bytes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: File Size Bytes
+        import_mode:
+          type: string
+          title: Import Mode
+        status:
+          type: string
+          title: Status
+        total_rows:
+          type: integer
+          title: Total Rows
+        valid_rows:
+          type: integer
+          title: Valid Rows
+        created_count:
+          type: integer
+          title: Created Count
+        updated_count:
+          type: integer
+          title: Updated Count
+        skipped_count:
+          type: integer
+          title: Skipped Count
+        error_count:
+          type: integer
+          title: Error Count
+        warning_count:
+          type: integer
+          title: Warning Count
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        started_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Started At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+        created_by_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Created By Id
+      type: object
+      required:
+      - id
+      - batch_uuid
+      - module_name
+      - file_name
+      - file_format
+      - import_mode
+      - status
+      - total_rows
+      - valid_rows
+      - created_count
+      - updated_count
+      - skipped_count
+      - error_count
+      - warning_count
+      - created_at
+      title: ImportBatchOut
+    ImportBatchRowOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        batch_id:
+          type: integer
+          title: Batch Id
+        row_number:
+          type: integer
+          title: Row Number
+        status:
+          type: string
+          title: Status
+        action_taken:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Action Taken
+        target_entity_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Target Entity Id
+        target_entity_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Target Entity Type
+        errors:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+          - type: 'null'
+          title: Errors
+        warnings:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+          - type: 'null'
+          title: Warnings
+        raw_data:
+          additionalProperties: true
+          type: object
+          title: Raw Data
+      type: object
+      required:
+      - id
+      - batch_id
+      - row_number
+      - status
+      - raw_data
+      title: ImportBatchRowOut
+    ImportDashboardStatsOut:
+      properties:
+        total_batches:
+          type: integer
+          title: Total Batches
+        completed_batches:
+          type: integer
+          title: Completed Batches
+        warning_batches:
+          type: integer
+          title: Warning Batches
+        failed_batches:
+          type: integer
+          title: Failed Batches
+        records_imported_total:
+          type: integer
+          title: Records Imported Total
+        records_created_total:
+          type: integer
+          title: Records Created Total
+        records_updated_total:
+          type: integer
+          title: Records Updated Total
+        recent_batches:
+          items:
+            $ref: '#/components/schemas/ImportBatchOut'
+          type: array
+          title: Recent Batches
+      type: object
+      required:
+      - total_batches
+      - completed_batches
+      - warning_batches
+      - failed_batches
+      - records_imported_total
+      - records_created_total
+      - records_updated_total
+      - recent_batches
+      title: ImportDashboardStatsOut
+    ImportInspectOut:
+      properties:
+        file_format:
+          type: string
+          title: File Format
+        headers:
+          items:
+            type: string
+          type: array
+          title: Headers
+        total_rows_detected:
+          type: integer
+          title: Total Rows Detected
+        sample_rows:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Sample Rows
+        suggested_mapping:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Suggested Mapping
+      type: object
+      required:
+      - file_format
+      - headers
+      - total_rows_detected
+      - sample_rows
+      - suggested_mapping
+      title: ImportInspectOut
+    ImportRowError:
+      properties:
+        field:
+          type: string
+          title: Field
+        message:
+          type: string
+          title: Message
+        suggestion:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Suggestion
+          default: ''
+      type: object
+      required:
+      - field
+      - message
+      title: ImportRowError
+    ImportRowValidationOut:
+      properties:
+        row_number:
+          type: integer
+          title: Row Number
+        status:
+          type: string
+          title: Status
+        is_existing:
+          type: boolean
+          title: Is Existing
+        existing_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Existing Id
+        errors:
+          items:
+            $ref: '#/components/schemas/ImportRowError'
+          type: array
+          title: Errors
+        warnings:
+          items:
+            $ref: '#/components/schemas/ImportRowWarning'
+          type: array
+          title: Warnings
+        raw_data:
+          additionalProperties: true
+          type: object
+          title: Raw Data
+        mapped_data:
+          additionalProperties: true
+          type: object
+          title: Mapped Data
+      type: object
+      required:
+      - row_number
+      - status
+      - is_existing
+      title: ImportRowValidationOut
+    ImportRowWarning:
+      properties:
+        field:
+          type: string
+          title: Field
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - field
+      - message
+      title: ImportRowWarning
+    ImportValidateResponse:
+      properties:
+        total_rows:
+          type: integer
+          title: Total Rows
+        valid_rows:
+          type: integer
+          title: Valid Rows
+        warning_rows:
+          type: integer
+          title: Warning Rows
+        error_rows:
+          type: integer
+          title: Error Rows
+        duplicate_rows:
+          type: integer
+          title: Duplicate Rows
+        existing_records_count:
+          type: integer
+          title: Existing Records Count
+        sample_results:
+          items:
+            $ref: '#/components/schemas/ImportRowValidationOut'
+          type: array
+          title: Sample Results
+      type: object
+      required:
+      - total_rows
+      - valid_rows
+      - warning_rows
+      - error_rows
+      - duplicate_rows
+      - existing_records_count
+      - sample_results
+      title: ImportValidateResponse
     InstitutionCreate:
       properties:
         name:
@@ -21432,6 +22454,104 @@ components:
       required:
       - mode
       title: ModeUpdateRequest
+    ModuleDefinitionOut:
+      properties:
+        id:
+          type: string
+          title: Id
+        label:
+          type: string
+          title: Label
+        category:
+          type: string
+          title: Category
+        category_label:
+          type: string
+          title: Category Label
+        description:
+          type: string
+          title: Description
+        prerequisites:
+          items:
+            type: string
+          type: array
+          title: Prerequisites
+        unique_keys:
+          items:
+            type: string
+          type: array
+          title: Unique Keys
+        fields:
+          items:
+            $ref: '#/components/schemas/ModuleFieldOut'
+          type: array
+          title: Fields
+        sample_data:
+          additionalProperties: true
+          type: object
+          title: Sample Data
+        allow_update:
+          type: boolean
+          title: Allow Update
+        supports_rollback:
+          type: boolean
+          title: Supports Rollback
+      type: object
+      required:
+      - id
+      - label
+      - category
+      - category_label
+      - description
+      - prerequisites
+      - unique_keys
+      - fields
+      - sample_data
+      - allow_update
+      - supports_rollback
+      title: ModuleDefinitionOut
+    ModuleFieldOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        label:
+          type: string
+          title: Label
+        type:
+          type: string
+          title: Type
+        required:
+          type: boolean
+          title: Required
+        is_unique:
+          type: boolean
+          title: Is Unique
+        description:
+          type: string
+          title: Description
+        aliases:
+          items:
+            type: string
+          type: array
+          title: Aliases
+        enum_values:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Enum Values
+      type: object
+      required:
+      - name
+      - label
+      - type
+      - required
+      - is_unique
+      - description
+      - aliases
+      title: ModuleFieldOut
     ModuleReadinessOut:
       properties:
         id:
@@ -23255,6 +24375,37 @@ components:
       - found_count
       - effective_count
       title: RollValidationPreviewOut
+    RollbackEligibilityOut:
+      properties:
+        eligible:
+          type: boolean
+          title: Eligible
+        reason:
+          type: string
+          title: Reason
+        created_count:
+          type: integer
+          title: Created Count
+        safe_to_revert_count:
+          type: integer
+          title: Safe To Revert Count
+        blocked_count:
+          type: integer
+          title: Blocked Count
+        blocking_reasons:
+          items:
+            type: string
+          type: array
+          title: Blocking Reasons
+      type: object
+      required:
+      - eligible
+      - reason
+      - created_count
+      - safe_to_revert_count
+      - blocked_count
+      - blocking_reasons
+      title: RollbackEligibilityOut
     RollbackRuleRequest:
       properties:
         reason:
@@ -23627,6 +24778,57 @@ components:
           title: Required Invigilators
       type: object
       title: RoomUpdate
+    SavedMappingCreate:
+      properties:
+        module_name:
+          type: string
+          title: Module Name
+        name:
+          type: string
+          title: Name
+        mapping_config:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Mapping Config
+      type: object
+      required:
+      - module_name
+      - name
+      - mapping_config
+      title: SavedMappingCreate
+    SavedMappingOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        module_name:
+          type: string
+          title: Module Name
+        name:
+          type: string
+          title: Name
+        mapping_config:
+          additionalProperties:
+            anyOf:
+            - type: string
+            - type: 'null'
+          type: object
+          title: Mapping Config
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - module_name
+      - name
+      - mapping_config
+      - created_at
+      title: SavedMappingOut
     SecondaryAdminCreate:
       properties:
         name:

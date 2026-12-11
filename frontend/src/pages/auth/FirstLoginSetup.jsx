@@ -38,7 +38,7 @@ export default function FirstLoginSetup() {
         ...(isTeacher ? { new_email: form.new_email } : { new_username: form.new_username }),
       }
       const { data } = await adminApi.firstLoginSetup(payload)
-      login(data.access_token, data.user)
+      login(data)
       const role = data.user.role
       if (role === 'principal') {
         navigate('/principal/dashboard')

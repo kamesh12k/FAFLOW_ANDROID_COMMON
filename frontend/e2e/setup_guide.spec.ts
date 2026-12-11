@@ -214,24 +214,6 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
               prerequisites: [],
               block_reason: null,
             },
-            {
-              id: 'geofences',
-              step_number: 10,
-              title: 'Campus Geofences',
-              category: 'operations',
-              why_required: 'GPS boundaries for staff attendance punch-in.',
-              what_depends_on_it: ['Mobile Check-In', 'Duty Punch Verification'],
-              required_fields: ['Campus Center Coordinates', 'Radius in Meters'],
-              config_url: '/admin/geofences',
-              action_text: 'Configure Geofences',
-              current_count: 3,
-              unit_label: 'geofence zones active',
-              status: 'ready',
-              is_complete: true,
-              is_blocked: false,
-              prerequisites: [],
-              block_reason: null,
-            },
           ],
           module_readiness: [
             {
@@ -265,17 +247,6 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
               route_url: '/admin/today-substitutions',
               action_text: 'View Substitutions',
               requirements: [{ title: 'Faculty & Slots Linked', is_satisfied: true }],
-              missing_prerequisites: [],
-            },
-            {
-              id: 'staff_attendance',
-              name: 'Staff Geofence Check-In',
-              description: 'Validates physical presence on campus for staff punch-in.',
-              status: 'READY',
-              status_label: 'Geofence Enabled',
-              route_url: '/admin/attendance',
-              action_text: 'Open Staff Attendance',
-              requirements: [{ title: 'Campus Geofence Zones Active', is_satisfied: true }],
               missing_prerequisites: [],
             },
             {
@@ -336,12 +307,11 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
       'Import / Add Students',
       'Generate Day Order Schedule',
       'Build Timetable Schedule',
-      'Configure Geofences',
     ];
 
     const stepButtons = page.locator('.space-y-4 .card a.btn');
     const buttonCount = await stepButtons.count();
-    expect(buttonCount).toBe(10);
+    expect(buttonCount).toBe(9);
 
     for (let i = 0; i < expectedActionTexts.length; i++) {
       const button = stepButtons.nth(i);

@@ -1,11 +1,12 @@
 import enum
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, DateTime,
-    ForeignKey, func, UniqueConstraint
+    ForeignKey, func, UniqueConstraint, text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class CampusBlock(Base):
@@ -13,6 +14,13 @@ class CampusBlock(Base):
     __tablename__ = "campus_blocks"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     name = Column(String(100), nullable=False)
     code = Column(String(50), nullable=False, unique=True, index=True)
     floors_count = Column(Integer, nullable=False, default=1)
@@ -32,6 +40,13 @@ class CampusFloor(Base):
     __tablename__ = "campus_floors"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     block_id = Column(Integer, ForeignKey("campus_blocks.id", ondelete="CASCADE"), nullable=False, index=True)
     floor_number = Column(Integer, nullable=False)  # e.g., -1=Basement, 0=Ground, 1=1st, 2=2nd
     floor_name = Column(String(100), nullable=False)  # e.g., "Ground Floor", "First Floor", "Mezzanine"

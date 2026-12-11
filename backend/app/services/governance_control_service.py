@@ -13,15 +13,16 @@ from typing import Optional, List
 from fastapi import HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.database import get_current_tenant_uuid, set_rls_context
 from app.models.user import User
 from app.models.governance_control import (
-    Institution, FeatureEntitlement, BiometricPolicy, SystemAuditLog,
+    Institution, FeatureEntitlement, SystemAuditLog,
     PlanDefinition, FeatureKey, FeatureStatus, InstitutionStatus,
     SystemAuditAction, PlanTier,
 )
 from app.schemas.governance_control import (
     InstitutionCreate, InstitutionUpdate,
-    BiometricPolicyUpdate, FeatureActionRequest,
+    FeatureActionRequest,
 )
 
 
@@ -41,7 +42,13 @@ def _write_system_audit(
     request: Optional[Request] = None,
     notes: Optional[str] = None,
 ) -> SystemAuditLog:
+    tenant_id = (
+        institution.tenant_id
+        if (institution is not None and institution.tenant_id is not None)
+        else get_current_tenant_uuid()
+    )
     log = SystemAuditLog(
+        tenant_id=tenant_id,
         event_id=str(uuid.uuid4()),
         system_admin_id=admin.id,
         institution_id=institution.id if institution else None,
@@ -55,16 +62,6 @@ def _write_system_audit(
     )
     db.add(log)
     return log
-
-
-def _ensure_biometric_policy(db: Session, institution: Institution) -> BiometricPolicy:
-    """Return the biometric policy for the institution, creating defaults if absent."""
-    if institution.biometric_policy:
-        return institution.biometric_policy
-    policy = BiometricPolicy(institution_id=institution.id)
-    db.add(policy)
-    db.flush()
-    return policy
 
 
 def _get_institution_or_404(db: Session, institution_id: int) -> Institution:
@@ -107,18 +104,33 @@ def create_institution(
     db.add(inst)
     db.flush()
 
-    # Seed default biometric policy and feature entitlements
-    _seed_institution_defaults(db, inst)
+    prev_tid = db.info.get("rls_tenant_id") or str(get_current_tenant_uuid())
+    prev_role = db.info.get("rls_active_role")
+    prev_dept = db.info.get("rls_active_department_id")
+    try:
+        set_rls_context(
+            db,
+            inst.tenant_id,
+            active_role=prev_role or "SYSTEM_ADMIN",
+            department_id=prev_dept,
+        )
+        # Seed default biometric policy and feature entitlements
+        _seed_institution_defaults(db, inst)
 
-    _write_system_audit(
-        db, admin=admin, institution=inst,
-        action=SystemAuditAction.INSTITUTION_CREATED,
-        affected_resource=f"institution:{inst.id}",
-        new_value=inst.name,
-        request=request,
-    )
-    db.commit()
-    db.refresh(inst)
+        _write_system_audit(
+            db, admin=admin, institution=inst,
+            action=SystemAuditAction.INSTITUTION_CREATED,
+            affected_resource=f"institution:{inst.id}",
+            new_value=inst.name,
+            request=request,
+        )
+        db.commit()
+        db.refresh(inst)
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        set_rls_context(db, prev_tid, active_role=prev_role, department_id=prev_dept)
     return inst
 
 
@@ -197,13 +209,27 @@ def assign_plan(
 # Feature Entitlement Operations
 # ---------------------------------------------------------------------------
 
-def _get_or_create_entitlement(db: Session, institution_id: int, feature_key: FeatureKey) -> FeatureEntitlement:
+def _get_or_create_entitlement(
+    db: Session,
+    institution_id: int,
+    feature_key: FeatureKey,
+    tenant_id: Optional[uuid.UUID] = None,
+) -> FeatureEntitlement:
     ent = db.query(FeatureEntitlement).filter(
         FeatureEntitlement.institution_id == institution_id,
         FeatureEntitlement.feature_key == feature_key,
     ).first()
     if not ent:
+        resolved_tenant_id = tenant_id
+        if resolved_tenant_id is None:
+            inst = db.query(Institution).filter(Institution.id == institution_id).first()
+            resolved_tenant_id = (
+                inst.tenant_id
+                if (inst is not None and inst.tenant_id is not None)
+                else get_current_tenant_uuid()
+            )
         ent = FeatureEntitlement(
+            tenant_id=resolved_tenant_id,
             institution_id=institution_id,
             feature_key=feature_key,
             status=FeatureStatus.ENABLED,
@@ -231,7 +257,9 @@ def _set_feature_status(
     notes: Optional[str] = None,
 ) -> FeatureEntitlement:
     inst = _get_institution_or_404(db, institution_id)
-    ent = _get_or_create_entitlement(db, institution_id, feature_key)
+    ent = _get_or_create_entitlement(
+        db, institution_id, feature_key, tenant_id=inst.tenant_id
+    )
     old_status = ent.status
     ent.status = new_status
     if new_status == FeatureStatus.LOCKED:
@@ -285,67 +313,6 @@ def get_effective_feature_status(db: Session, institution_id: int, feature_key: 
     if ent.expiry_date and ent.expiry_date < datetime.utcnow():
         return FeatureStatus.EXPIRED
     return ent.status
-
-
-# ---------------------------------------------------------------------------
-# Biometric Policy Operations
-# ---------------------------------------------------------------------------
-
-def get_biometric_policy(db: Session, institution_id: int) -> BiometricPolicy:
-    inst = _get_institution_or_404(db, institution_id)
-    return _ensure_biometric_policy(db, inst)
-
-
-def update_biometric_policy(
-    db: Session, institution_id: int, data: BiometricPolicyUpdate,
-    admin: User, request: Optional[Request] = None
-) -> BiometricPolicy:
-    inst = _get_institution_or_404(db, institution_id)
-    policy = _ensure_biometric_policy(db, inst)
-    old_snapshot = {
-        "allow_face_enrollment": policy.allow_face_enrollment,
-        "allow_face_enrollment_update": policy.allow_face_enrollment_update,
-        "allow_face_reenrollment": policy.allow_face_reenrollment,
-        "require_admin_approval_for_enrollment": policy.require_admin_approval_for_enrollment,
-        "require_admin_approval_for_update": policy.require_admin_approval_for_update,
-    }
-
-    if data.allow_face_enrollment is not None:
-        policy.allow_face_enrollment = data.allow_face_enrollment
-        action = (SystemAuditAction.FACE_ENROLLMENT_ENABLED if data.allow_face_enrollment
-                  else SystemAuditAction.FACE_ENROLLMENT_DISABLED)
-        _write_system_audit(db, admin=admin, institution=inst, action=action,
-                            affected_resource=f"biometric_policy@institution:{institution_id}",
-                            old_value=str(old_snapshot["allow_face_enrollment"]),
-                            new_value=str(data.allow_face_enrollment), request=request)
-
-    if data.allow_face_enrollment_update is not None:
-        policy.allow_face_enrollment_update = data.allow_face_enrollment_update
-        action = (SystemAuditAction.FACE_UPDATE_ENABLED if data.allow_face_enrollment_update
-                  else SystemAuditAction.FACE_UPDATE_DISABLED)
-        _write_system_audit(db, admin=admin, institution=inst, action=action,
-                            affected_resource=f"biometric_policy@institution:{institution_id}",
-                            old_value=str(old_snapshot["allow_face_enrollment_update"]),
-                            new_value=str(data.allow_face_enrollment_update), request=request)
-
-    if data.allow_face_reenrollment is not None:
-        policy.allow_face_reenrollment = data.allow_face_reenrollment
-        action = (SystemAuditAction.FACE_REENROLLMENT_ENABLED if data.allow_face_reenrollment
-                  else SystemAuditAction.FACE_REENROLLMENT_DISABLED)
-        _write_system_audit(db, admin=admin, institution=inst, action=action,
-                            affected_resource=f"biometric_policy@institution:{institution_id}",
-                            old_value=str(old_snapshot["allow_face_reenrollment"]),
-                            new_value=str(data.allow_face_reenrollment), request=request)
-
-    if data.require_admin_approval_for_enrollment is not None:
-        policy.require_admin_approval_for_enrollment = data.require_admin_approval_for_enrollment
-    if data.require_admin_approval_for_update is not None:
-        policy.require_admin_approval_for_update = data.require_admin_approval_for_update
-
-    policy.updated_by_id = admin.id
-    db.commit()
-    db.refresh(policy)
-    return policy
 
 
 # ---------------------------------------------------------------------------
@@ -407,26 +374,19 @@ def get_control_panel_dashboard(db: Session) -> dict:
 # ---------------------------------------------------------------------------
 
 def _seed_institution_defaults(db: Session, inst: Institution) -> None:
-    """Seed BiometricPolicy and default FeatureEntitlements when a new institution is created."""
-    # Biometric policy
-    policy = BiometricPolicy(institution_id=inst.id)
-    db.add(policy)
+    """Seed default FeatureEntitlements when a new institution is created."""
+    tenant_id = inst.tenant_id if inst.tenant_id is not None else get_current_tenant_uuid()
 
     # Core features enabled by default
     default_enabled = [
         FeatureKey.ATTENDANCE,
-        FeatureKey.GEOFENCING,
-        FeatureKey.FACE_DETECTION,
-        FeatureKey.FACE_ENROLLMENT,
-        FeatureKey.FACE_UPDATE,
-        FeatureKey.BIOMETRIC_ATTENDANCE,
-        FeatureKey.LIVENESS,
         FeatureKey.OFFLINE_SYNC,
         FeatureKey.SUPERVISOR_DASHBOARD,
         FeatureKey.REPORTS,
     ]
     for fk in default_enabled:
         db.add(FeatureEntitlement(
+            tenant_id=tenant_id,
             institution_id=inst.id,
             feature_key=fk,
             status=FeatureStatus.ENABLED,

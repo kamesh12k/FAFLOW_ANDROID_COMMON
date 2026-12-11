@@ -85,14 +85,6 @@ export default function SetupGuide() {
       keywords: ['attendance', 'student attendance', 'analytics', 'marking', 'absent']
     },
     {
-      id: 'geofence',
-      title: 'How does Mobile Staff Geofence Check-In work?',
-      category: 'Operations',
-      summary: 'Faculty punch in/out using GPS campus geofence validation on their mobile devices.',
-      content: 'Administrators define campus GPS center coordinates and radius in meters under Geofences. When staff open the mobile check-in screen, on-device GPS verifies they are physically inside the institutional geofence perimeter before recording their duty punch.',
-      keywords: ['geofence', 'staff attendance', 'gps', 'check-in', 'mobile', 'location']
-    },
-    {
       id: 'credits',
       title: 'How are Faculty Credits and Workload calculated?',
       category: 'Credits',
@@ -138,17 +130,6 @@ export default function SetupGuide() {
         { node: 'Timetable Slot Resolution', role: 'System', desc: 'System queries all periods the absent teacher was scheduled to teach on those dates.' },
         { node: 'Conflict-Free Search', role: 'System', desc: 'Engine analyzes department timetable grid to find free teachers with zero period clashes.' },
         { node: 'Alter Assignment & Alert', role: 'Substitute', desc: 'Substitute is assigned, schedule is updated, and real-time push notification is dispatched.' },
-      ]
-    },
-    {
-      id: 'flow_geofence',
-      name: 'Campus Geofence → Mobile Verification → Staff Duty Log',
-      description: 'Physical campus validation during staff check-in preventing remote or proxy attendance.',
-      steps: [
-        { node: 'Geofence Perimeter', role: 'Admin', desc: 'Admin sets campus GPS coordinates (Latitude, Longitude, Radius).' },
-        { node: 'Calendar Working Day', role: 'System', desc: 'System verifies today is an active working day (not a holiday or non-working day).' },
-        { node: 'Mobile Punch-In', role: 'Faculty', desc: 'Staff taps Check-In on mobile; hardware GPS verifies presence inside geofence boundary.' },
-        { node: 'Duty Log & Daily Status', role: 'System', desc: 'Check-in timestamp recorded with biometric/device integrity verification.' },
       ]
     }
   ]
@@ -808,7 +789,7 @@ export default function SetupGuide() {
                 {/* Popular Tags */}
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="text-gray-400 font-semibold text-[11px]">Popular:</span>
-                  {['Setup Order', 'Classes & Students', 'Day Order', 'Timetable', 'Substitution', 'Geofence'].map((tag) => (
+                  {['Setup Order', 'Classes & Students', 'Day Order', 'Timetable', 'Substitution'].map((tag) => (
                     <button
                       key={tag}
                       onClick={() => setSearchQuery(tag)}

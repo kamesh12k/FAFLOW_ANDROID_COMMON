@@ -1,7 +1,8 @@
 from __future__ import annotations
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+from uuid import UUID
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 from app.models.announcement import (
     AnnouncementType, AnnouncementPriority, AnnouncementStatus, TargetType
@@ -165,6 +166,11 @@ class AnnouncementListItemOut(BaseModel):
     id: int
     tenant_id: str
     title: str
+
+    @field_validator("tenant_id", mode="before")
+    @classmethod
+    def _coerce_tenant_id(cls, v: Any) -> str:
+        return str(v) if isinstance(v, UUID) else str(v) if v is not None else ""
     body_snippet: str
     type: str
     priority: str
@@ -202,6 +208,11 @@ class AnnouncementDetailOut(BaseModel):
     id: int
     tenant_id: str
     title: str
+
+    @field_validator("tenant_id", mode="before")
+    @classmethod
+    def _coerce_tenant_id(cls, v: Any) -> str:
+        return str(v) if isinstance(v, UUID) else str(v) if v is not None else ""
     body: str
     type: str
     priority: str

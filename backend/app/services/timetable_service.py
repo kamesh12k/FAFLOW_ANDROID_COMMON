@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException
 
+from app.core.security import effective_department_id, effective_user_role
 from app.models.timetable import TimetableSlot
 from app.models.user import User, Role
 from app.models.class_ import Class
@@ -322,8 +323,18 @@ def reset_timetable(
     deleted_subs_count = 0
     target_summary = ""
 
-    is_system_admin = actor_user.role == Role.system_admin
-    effective_dept_id = None if is_system_admin else (tenant_department_id or actor_user.department_id)
+    eff_role = effective_user_role(actor_user)
+    is_system_admin = eff_role == "SYSTEM_ADMIN"
+    effective_dept_id = (
+        None
+        if is_system_admin
+        else (tenant_department_id if tenant_department_id is not None else effective_department_id(actor_user))
+    )
+    if not is_system_admin and effective_dept_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Department scope required to reset timetable.",
+        )
 
     if scope == "all":
         # Global institution-wide reset

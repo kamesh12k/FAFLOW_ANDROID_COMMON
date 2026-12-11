@@ -1,13 +1,21 @@
-from sqlalchemy import Column, Integer, ForeignKey, UniqueConstraint, CheckConstraint
+from sqlalchemy import Column, Integer, ForeignKey, UniqueConstraint, CheckConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class TimetableSlot(Base):
     __tablename__ = "timetable_slots"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     teacher_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True)
     class_id = Column(Integer, ForeignKey("classes.id", ondelete="RESTRICT"), nullable=False)

@@ -2,11 +2,11 @@ import logging
 from datetime import date
 
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import require_admin, require_teacher, get_current_user, get_tenant_department_id
+from app.core.dependencies import require_admin, require_teacher, get_current_user, get_tenant_department_id, _effective_role
 from app.models.user import User
 from app.models.leave import AssignmentType
 from app.schemas.leave import (
@@ -226,6 +226,7 @@ def assign_substitute(
 def get_slot_candidates(
     date: date,
     period_number: int,
+    request: Request,
     day_order: int | None = None,
     limit: int = 100,
     include_cross_department: bool = False,
@@ -239,12 +240,11 @@ def get_slot_candidates(
     Allows teachers (for their own leave in Flexible mode) or admins to discover
     eligible substitutes before submitting or approving."""
     from app.core.timezone import is_substitution_expired
-    from app.models.user import Role
     if is_substitution_expired(date):
         return []
     
     target_teacher_id = current_user.id
-    if current_user.role != Role.teacher:
+    if _effective_role(request, current_user) != "TEACHER":
         if teacher_id is not None:
             target_teacher_id = teacher_id
     elif teacher_id is not None and teacher_id != current_user.id:

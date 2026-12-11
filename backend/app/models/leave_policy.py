@@ -1,9 +1,10 @@
 from typing import Optional
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Text, func, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Text, func, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class LeaveBalanceTransactionType(str, enum.Enum):
@@ -19,6 +20,13 @@ class LeavePolicy(Base):
     __tablename__ = "leave_policies"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     code = Column(String(20), unique=True, nullable=False, index=True)  # AL, IL, ML, WL, VL, OOD
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
@@ -64,6 +72,13 @@ class TeacherLeaveBalance(Base):
     __tablename__ = "teacher_leave_balances"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     teacher_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     leave_policy_id = Column(Integer, ForeignKey("leave_policies.id", ondelete="RESTRICT"), nullable=False, index=True)
     academic_year = Column(String(20), nullable=False)  # e.g. '2026-2027'
@@ -85,6 +100,13 @@ class LeaveBalanceTransaction(Base):
     __tablename__ = "leave_balance_transactions"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     teacher_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     leave_policy_id = Column(Integer, ForeignKey("leave_policies.id", ondelete="RESTRICT"), nullable=False, index=True)
     leave_request_id = Column(Integer, ForeignKey("leave_requests.id", ondelete="SET NULL"), nullable=True, index=True)

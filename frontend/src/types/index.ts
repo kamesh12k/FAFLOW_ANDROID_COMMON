@@ -1,6 +1,6 @@
 /**
  * FAFLOW Core Frontend Type Definitions
- * Reconciled against openapi.yaml and backend SQLAlchemy models
+ * Reconciled against openapi_generated.yaml and backend SQLAlchemy models
  */
 
 export type Role =

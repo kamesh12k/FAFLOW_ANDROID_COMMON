@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, Date, Enum, Boolean, ForeignKey, DateTime, func, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Date, Enum, Boolean, ForeignKey, DateTime, func, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class DayType(str, enum.Enum):
@@ -55,6 +56,13 @@ class CalendarDay(Base):
     __tablename__ = "calendar_days"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     date = Column(Date, nullable=False, unique=True)
     day_type = Column(Enum(DayType, name="day_type", create_type=False), nullable=False, default=DayType.working)
     day_order = Column(Integer, nullable=True)  # 1-6, NULL for non-working days

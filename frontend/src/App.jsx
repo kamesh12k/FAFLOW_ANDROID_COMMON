@@ -3,7 +3,7 @@ import { useNotificationPermission } from './hooks/useNotificationPermission'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { DepartmentProvider } from './context/DepartmentContext'
-import { ProtectedRoute, AdminRoute, SystemAdminRoute, PrincipalRoute, GovernanceRoute, ManagerRoute, StaffRoute, TeacherRoute, GuestRoute, FirstLoginSetupRoute, RequireCredentialsSet } from './routes/Guards'
+import { ProtectedRoute, AdminRoute, SystemAdminRoute, SystemAdminOrHodRoute, PrincipalRoute, GovernanceRoute, ManagerRoute, StaffRoute, TeacherRoute, GuestRoute, FirstLoginSetupRoute, RequireCredentialsSet } from './routes/Guards'
 import AppShell from './components/layout/AppShell'
 import PageLoader from './components/common/PageLoader'
 import ScrollToTop from './components/common/ScrollToTop'
@@ -41,12 +41,11 @@ const AcademicCalendarReports = lazy(() => import('./pages/admin/AcademicCalenda
 const SystemMetrics = lazy(() => import('./pages/admin/SystemMetrics'))
 const BackupRestore = lazy(() => import('./pages/admin/Backup'))
 const DataRetention = lazy(() => import('./pages/admin/DataRetention'))
-const AdminGeofences = lazy(() => import('./pages/admin/Geofences'))
-const AdminBiometrics = lazy(() => import('./pages/admin/Biometrics'))
-const AdminAttendance = lazy(() => import('./pages/admin/Attendance'))
 const DutyManagement = lazy(() => import('./pages/admin/DutyManagement'))
 const GovernanceRules = lazy(() => import('./pages/admin/GovernanceRules'))
 const CampusStructureBuilder = lazy(() => import('./pages/admin/CampusStructureBuilder'))
+const ImportCenter = lazy(() => import('./pages/admin/import/ImportCenter'))
+const ImportHistory = lazy(() => import('./pages/admin/import/ImportHistory'))
 
 // Principal pages (lazy loaded)
 const PrincipalDashboard = lazy(() => import('./pages/admin/PrincipalDashboard'))
@@ -125,7 +124,6 @@ export default function App() {
             <Route element={<RequireCredentialsSet />}>
               <Route element={<AppShell />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                <Route path="/admin/attendance" element={<AdminAttendance />} />
                 <Route path="/admin/student-attendance" element={<PrincipalStudentAttendance />} />
                 <Route path="/principal/student-attendance" element={<PrincipalStudentAttendance />} />
                 <Route path="/admin/setup" element={<SetupGuide />} />
@@ -150,12 +148,16 @@ export default function App() {
                 <Route path="/admin/duties" element={<DutyManagement />} />
                 <Route path="/admin/campus-structure" element={<CampusStructureBuilder />} />
                 <Route path="/admin/settings" element={<AdminSettings />} />
+                {/* System Admin and HOD only routes — Data Import Module */}
+                <Route element={<SystemAdminOrHodRoute />}>
+                  <Route path="/admin/import" element={<ImportCenter />} />
+                  <Route path="/admin/import/history" element={<ImportHistory />} />
+                  <Route path="/admin/data-import" element={<Navigate to="/admin/import" replace />} />
+                </Route>
                 <Route path="/admin/backup" element={<BackupRestore />} />
 
-                {/* System Admin only routes — Geofencing, Biometrics, Managers, Metrics, Retention */}
+                {/* System Admin only routes — Managers, Metrics, Retention, Governance Rules */}
                 <Route element={<SystemAdminRoute />}>
-                  <Route path="/admin/geofences" element={<AdminGeofences />} />
-                  <Route path="/admin/biometrics" element={<AdminBiometrics />} />
                   <Route path="/admin/managers" element={<AdminManagers />} />
                   <Route path="/admin/system-metrics" element={<SystemMetrics />} />
                   <Route path="/admin/data-retention" element={<DataRetention />} />
@@ -170,7 +172,6 @@ export default function App() {
             <Route element={<RequireCredentialsSet />}>
               <Route element={<AppShell />}>
                 <Route path="/governance" element={<GovernanceDashboard />} />
-                <Route path="/governance/attendance" element={<AdminAttendance />} />
                 <Route path="/governance/student-attendance" element={<PrincipalStudentAttendance />} />
                 <Route path="/governance/timetable" element={<HodTimetable />} />
                 <Route path="/governance/duties" element={<DutyManagement />} />
@@ -184,7 +185,6 @@ export default function App() {
             <Route element={<RequireCredentialsSet />}>
               <Route element={<AppShell />}>
                 <Route path="/principal/dashboard" element={<PrincipalDashboard />} />
-                <Route path="/principal/attendance" element={<AdminAttendance />} />
                 <Route path="/principal/student-attendance" element={<PrincipalStudentAttendance />} />
                 <Route path="/principal/class-timetable" element={<ClasswiseTimetable />} />
                 <Route path="/principal/duties" element={<DutyManagement />} />

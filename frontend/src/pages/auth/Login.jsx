@@ -26,7 +26,7 @@ export default function Login() {
     setLoading(true)
     try {
       const { data } = await authApi.login(form)
-      login(data.access_token, data.user)
+      login(data)
       if (data.user.must_change_credentials) {
         navigate('/first-login-setup')
       } else {

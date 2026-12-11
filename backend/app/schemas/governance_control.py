@@ -73,32 +73,6 @@ class FeatureActionRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Biometric Policy Schemas
-# ---------------------------------------------------------------------------
-
-class BiometricPolicyOut(BaseModel):
-    id: int
-    institution_id: int
-    allow_face_enrollment: bool
-    allow_face_enrollment_update: bool
-    allow_face_reenrollment: bool
-    require_admin_approval_for_enrollment: bool
-    require_admin_approval_for_update: bool
-    updated_at: Optional[datetime]
-
-    class Config:
-        from_attributes = True
-
-
-class BiometricPolicyUpdate(BaseModel):
-    allow_face_enrollment: Optional[bool] = None
-    allow_face_enrollment_update: Optional[bool] = None
-    allow_face_reenrollment: Optional[bool] = None
-    require_admin_approval_for_enrollment: Optional[bool] = None
-    require_admin_approval_for_update: Optional[bool] = None
-
-
-# ---------------------------------------------------------------------------
 # Plan Definition Schemas
 # ---------------------------------------------------------------------------
 

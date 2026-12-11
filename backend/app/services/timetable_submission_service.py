@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.security import effective_department_id, effective_user_role
 from app.models.class_ import Class
 from app.models.timetable_submission import TimetableSubmission, TimetableSubmissionStatus
 from app.models.user import User, Role
@@ -73,8 +74,13 @@ def review(db: Session, submission_id: int, admin: User, approved: bool, note: s
     if submission.status != TimetableSubmissionStatus.pending:
         raise HTTPException(400, "Only pending submissions can be reviewed")
     teacher = db.query(User).filter(User.id == submission.teacher_id).first()
-    if not admin.is_system_admin and teacher.department_id != admin.department_id:
-        raise HTTPException(403, "You can review only your department's submissions")
+    eff_role = effective_user_role(admin)
+    if eff_role not in {"SYSTEM_ADMIN", "ADMIN", "HOD"}:
+        raise HTTPException(403, "Only System Administrators and Department Admins can review submissions")
+    if eff_role != "SYSTEM_ADMIN":
+        actor_dept = effective_department_id(admin)
+        if actor_dept is None or teacher.department_id != actor_dept:
+            raise HTTPException(403, "You can review only your department's submissions")
     submission.review_note = note
     submission.reviewed_by_id = admin.id
     submission.reviewed_at = datetime.now(timezone.utc)
@@ -122,8 +128,14 @@ def cancel(db: Session, submission_id: int, user: User) -> None:
     submission = db.query(TimetableSubmission).filter(TimetableSubmission.id == submission_id).first()
     if not submission:
         raise HTTPException(404, "Submission not found")
-    if submission.teacher_id != user.id and user.role.value not in ("admin", "system_admin"):
+    eff_role = effective_user_role(user)
+    if submission.teacher_id != user.id and eff_role not in ("ADMIN", "SYSTEM_ADMIN", "HOD"):
         raise HTTPException(403, "Not authorized to cancel this submission")
+    if submission.teacher_id != user.id and eff_role in ("ADMIN", "HOD"):
+        actor_dept = effective_department_id(user)
+        teacher = db.query(User).filter(User.id == submission.teacher_id).first()
+        if actor_dept is None or (teacher and teacher.department_id != actor_dept):
+            raise HTTPException(403, "Not authorized to cancel this submission")
     if submission.status != TimetableSubmissionStatus.pending:
         raise HTTPException(400, "Can only cancel pending submissions")
     db.delete(submission)

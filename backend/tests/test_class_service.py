@@ -1,6 +1,7 @@
 """Tests for app.services.class_service."""
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import event
 
 from app.services.class_service import list_classes, create_class, update_class, delete_class
 from app.schemas.class_ import ClassCreate, ClassUpdate
@@ -8,6 +9,52 @@ from tests.conftest import create_department, create_class as factory_class, cre
 
 
 class TestClassService:
+    def test_room_patch_preserves_intervening_class_edit(
+        self, client, db_session, auth_headers_system_admin, auth_headers_teacher
+    ):
+        from tests.conftest import create_room
+
+        dept = create_department(db_session)
+        cls = factory_class(db_session, department_id=dept.id)
+        room = create_room(db_session)
+        path = f"/classes/{cls.id}"
+        patch = {"default_room_id": room.id}
+        assert client.patch(path, headers=auth_headers_teacher, json=patch).status_code == 403
+        edit = client.patch(path, headers=auth_headers_system_admin, json={"semester": 5})
+        assert edit.status_code == 200
+        result = client.patch(path, headers=auth_headers_system_admin, json=patch)
+        assert result.status_code == 200
+        db_session.refresh(cls)
+        db_session.refresh(room)
+        assert (cls.semester, cls.default_room_id, room.primary_class_id) == (5, room.id, cls.id)
+
+    @pytest.mark.parametrize("assigned_only", [False, True])
+    def test_class_list_loads_display_fields_in_one_query(self, db_session, assigned_only):
+        from tests.conftest import create_room
+
+        teacher = _make_user(db_session)
+        assigned = factory_class(db_session, name="Assigned", department_id=teacher.department_id)
+        factory_class(db_session, name="Vacant", department_id=teacher.department_id)
+        assigned.default_room_id = create_room(db_session).id
+        assigned.incharge_teacher_id = teacher.id
+        db_session.commit()
+        teacher_id = teacher.id
+        db_session.expunge_all()
+        statements = []
+        def record(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+
+        event.listen(db_session.bind, "before_cursor_execute", record)
+        try:
+            rows = list_classes(db_session, incharge_teacher_id=teacher_id if assigned_only else None)
+        finally:
+            event.remove(db_session.bind, "before_cursor_execute", record)
+        expected = [("Assigned", "R101", "Test Teacher")]
+        if not assigned_only:
+            expected.append(("Vacant", None, None))
+        assert [(row.name, row.default_room_number, row.incharge_teacher_name) for row in rows] == expected
+        assert len(statements) == 1
+
     def test_list_empty(self, db_session):
         assert list_classes(db_session) == []
 

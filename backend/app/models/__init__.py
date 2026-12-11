@@ -16,8 +16,6 @@ from app.models.substitution_preference import SubstitutionPreference
 from app.models.timetable_submission import TimetableSubmission, TimetableSubmissionStatus
 from app.models.operational_staff import OperationalStaff, StaffCategory, EmploymentStatus, ShiftType
 from app.models.staff_leave import StaffLeaveRequest, StaffCredit, StaffCreditTransaction, StaffLeaveType, StaffLeaveStatus
-from app.models.campus_geofence import CampusGeofence
-from app.models.staff_attendance import StaffAttendanceRecord
 from app.models.student import Student
 from app.models.student_enrollment import StudentEnrollment
 from app.models.class_roll_rule import ClassRollRule, ClassRollException, RollExceptionType
@@ -27,7 +25,7 @@ from app.models.student_attendance import (
 )
 # Governance Control Plane models (Milestone 16)
 from app.models.governance_control import (
-    Institution, PlanDefinition, FeatureEntitlement, BiometricPolicy, SystemAuditLog,
+    Institution, PlanDefinition, FeatureEntitlement, SystemAuditLog,
     PlanTier, FeatureKey, FeatureStatus, InstitutionStatus, SystemAuditAction,
 )
 from app.models.academic_intelligence import (
@@ -47,5 +45,7 @@ from app.models.governance_rule import (
     PeriodConfig, BusinessRule, BusinessRuleHistory
 )
 from app.models.campus_structure import CampusBlock, CampusFloor
-
-
+from app.models.data_import import (
+    ImportBatch, ImportBatchRow, ImportSavedMapping,
+    ImportMode, ImportBatchStatus, ImportRowStatus,
+)

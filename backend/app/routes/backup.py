@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import require_admin
+from app.core.dependencies import require_admin, require_system_admin, _effective_role
 from app.models.user import User, Role
 from app.schemas.backup import (
     BackupMetaOut,
@@ -40,16 +40,28 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/backups", tags=["Backup & Restore"])
 
 
-def _get_dept_scope(admin: User) -> tuple[int | None, str | None]:
-    """Returns (department_id, department_name) if admin is a Dept HOD, else (None, None) for System Admin."""
-    if admin.role == Role.system_admin:
+def _get_dept_scope(admin: User, request: Request = None, db: Session | None = None) -> tuple[int | None, str | None]:
+    """Returns (department_id, department_name) if admin is a Dept HOD/Admin, else (None, None) for System Admin."""
+    if _effective_role(request, admin) == "SYSTEM_ADMIN":
         return None, None
-    return admin.department_id, admin.department
+    req_dept = getattr(getattr(request, "state", None), "active_department_id", None) if request is not None else None
+    dept_id = req_dept if isinstance(req_dept, int) and not isinstance(req_dept, bool) else admin.department_id
+    if dept_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Department context is required for administrative backup operations.",
+        )
+    dept_name = admin.department
+    if dept_name is None and db is not None:
+        from app.models.department import Department
+        dept_row = db.query(Department).filter(Department.id == dept_id).first()
+        dept_name = dept_row.name if dept_row else None
+    return dept_id, dept_name
 
 
 @router.get("/schedule", response_model=BackupScheduleSettingsOut)
 def get_backup_schedule(
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
     """Retrieve automatic backup configuration and schedule interval (default: 7 days)."""
@@ -64,7 +76,8 @@ def get_backup_schedule(
 @router.put("/schedule", response_model=BackupScheduleSettingsOut)
 def update_backup_schedule(
     body: BackupScheduleSettingsIn,
-    admin: User = Depends(require_admin),
+    request: Request,
+    admin: User = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
     """Update automatic backup schedule interval (default: 7 days) and enabled toggle."""
@@ -79,7 +92,8 @@ def update_backup_schedule(
 
 @router.post("/schedule/run-now", response_model=BackupMetaOut)
 def run_auto_backup_now(
-    admin: User = Depends(require_admin),
+    request: Request,
+    admin: User = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
     """Force execution of an automatic scheduled backup immediately."""
@@ -94,12 +108,13 @@ def run_auto_backup_now(
 
 @router.post("/import", response_model=BackupMetaOut, status_code=201)
 async def import_backup_file(
+    request: Request,
     file: UploadFile = File(...),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Import a backup JSON file from local storage. Department HOD & System Admin."""
-    dept_id, dept_name = _get_dept_scope(admin)
+    dept_id, dept_name = _get_dept_scope(admin, request, db)
     try:
         file_bytes = await file.read()
         meta = backup_service.import_backup(
@@ -126,11 +141,12 @@ async def import_backup_file(
 
 @router.post("", response_model=BackupMetaOut, status_code=201)
 def create_backup(
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Create a backup. Scoped to the department for Department HODs; full database for System Admins."""
-    dept_id, dept_name = _get_dept_scope(admin)
+    dept_id, dept_name = _get_dept_scope(admin, request, db)
     try:
         meta = backup_service.create_backup(
             db=db,
@@ -149,29 +165,33 @@ def create_backup(
 
 @router.get("/summary", response_model=BackupSummaryOut)
 def get_summary(
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Return aggregate backup statistics for the current department (or system)."""
-    try:
-        backup_service.check_and_run_auto_backup(db)
-    except Exception:
-        pass
-    dept_id, _ = _get_dept_scope(admin)
+    if _effective_role(request, admin) == "SYSTEM_ADMIN":
+        try:
+            backup_service.check_and_run_auto_backup(db)
+        except Exception:
+            pass
+    dept_id, _ = _get_dept_scope(admin, request)
     return backup_service.get_backup_summary(tenant_department_id=dept_id)
 
 
 @router.get("", response_model=list[BackupMetaOut])
 def list_backups(
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """List backups (newest first). Filtered to department for Department HODs."""
-    try:
-        backup_service.check_and_run_auto_backup(db)
-    except Exception:
-        pass
-    dept_id, _ = _get_dept_scope(admin)
+    if _effective_role(request, admin) == "SYSTEM_ADMIN":
+        try:
+            backup_service.check_and_run_auto_backup(db)
+        except Exception:
+            pass
+    dept_id, _ = _get_dept_scope(admin, request)
     return backup_service.list_backups(tenant_department_id=dept_id)
 
 
@@ -179,10 +199,11 @@ def list_backups(
 @router.get("/{backup_id}", response_model=BackupMetaOut)
 def get_backup(
     backup_id: str,
+    request: Request,
     admin: User = Depends(require_admin),
 ):
     """Get metadata for a single backup."""
-    dept_id, _ = _get_dept_scope(admin)
+    dept_id, _ = _get_dept_scope(admin, request)
     entry = backup_service.get_backup(backup_id, tenant_department_id=dept_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Backup not found")
@@ -192,6 +213,7 @@ def get_backup(
 @router.get("/{backup_id}/download")
 def download_backup(
     backup_id: str,
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -200,7 +222,7 @@ def download_backup(
     The filename is resolved server-side from the index — the client
     cannot specify arbitrary filesystem paths.
     """
-    dept_id, _ = _get_dept_scope(admin)
+    dept_id, _ = _get_dept_scope(admin, request)
     try:
         file_path = backup_service.get_backup_file_path(backup_id, tenant_department_id=dept_id)
     except ValueError as e:
@@ -232,6 +254,7 @@ def download_backup(
 @router.post("/{backup_id}/validate", response_model=BackupMetaOut)
 def validate_backup(
     backup_id: str,
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -239,7 +262,7 @@ def validate_backup(
     Validate a backup's integrity.
     Checks: file exists, non-zero, valid JSON, expected format, checksum.
     """
-    dept_id, _ = _get_dept_scope(admin)
+    dept_id, _ = _get_dept_scope(admin, request)
     result = backup_service.validate_backup(backup_id)
     if result.get("validation_status") == "not_found" or (dept_id is not None and result.get("department_id") != dept_id):
         raise HTTPException(status_code=404, detail="Backup not found")
@@ -267,6 +290,7 @@ def validate_backup(
 def restore_backup(
     backup_id: str,
     body: RestoreConfirmRequest,
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -275,7 +299,7 @@ def restore_backup(
     Department HODs restore ONLY their department's data;
     System Admins restore full database state.
     """
-    dept_id, dept_name = _get_dept_scope(admin)
+    dept_id, dept_name = _get_dept_scope(admin, request, db)
     try:
         result = backup_service.restore_backup(
             db=db,
@@ -298,11 +322,12 @@ def restore_backup(
 @router.delete("/{backup_id}", status_code=204)
 def delete_backup(
     backup_id: str,
+    request: Request,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     """Delete a backup. Requires confirmation from the UI."""
-    dept_id, _ = _get_dept_scope(admin)
+    dept_id, _ = _get_dept_scope(admin, request)
     try:
         backup_service.delete_backup(
             backup_id=backup_id,

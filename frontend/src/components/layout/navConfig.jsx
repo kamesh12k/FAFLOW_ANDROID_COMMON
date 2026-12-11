@@ -1,7 +1,7 @@
 import {
   GridIcon, UsersIcon, CalIcon, BookIcon, DoorIcon, DocIcon, ChartIcon,
   PlusIcon, SwapIcon, MegaphoneIcon,
-  DatabaseIcon, TrashNavIcon, GeofenceIcon, BiometricIcon, AttendanceNavIcon,
+  DatabaseIcon, TrashNavIcon, AttendanceNavIcon,
   ShieldIcon, ShieldCheckIcon, AcademicCapIcon, ClipboardListIcon,
   SparklesIcon, TrendingUpIcon, BuildingIcon, SettingsIcon,
 } from '../icons'
@@ -12,7 +12,6 @@ export const ADMIN_NAV = [
     items: [
       { to: '/admin/dashboard', label: 'Home', icon: <GridIcon />, end: true },
       { to: '/announcements', label: 'Announcements', icon: <MegaphoneIcon /> },
-      { to: '/admin/attendance', label: 'Staff Attendance', icon: <AttendanceNavIcon /> },
       { to: '/admin/student-attendance', label: 'Student Attendance', icon: <AcademicCapIcon /> },
     ],
   },
@@ -46,6 +45,13 @@ export const ADMIN_NAV = [
       { to: '/admin/classes', label: 'Classes', icon: <AcademicCapIcon /> },
       { to: '/admin/rooms', label: 'Rooms & Labs', icon: <DoorIcon /> },
       { to: '/admin/campus-structure', label: 'Campus Builder', icon: <BuildingIcon /> },
+    ],
+  },
+  {
+    section: 'Data Management',
+    items: [
+      { to: '/admin/import', label: 'Import Center', icon: <DatabaseIcon /> },
+      { to: '/admin/backup', label: 'Backup & Restore', icon: <DatabaseIcon /> },
     ],
   },
 ]
@@ -94,9 +100,6 @@ export const SYSTEM_ADMIN_NAV = [
   {
     section: 'Security & Campus',
     items: [
-      { to: '/admin/geofences', label: 'Campus Geofences', icon: <GeofenceIcon /> },
-      { to: '/admin/biometrics', label: 'Biometrics & Face Profiles', icon: <BiometricIcon /> },
-      { to: '/admin/attendance', label: 'Live Attendance', icon: <AttendanceNavIcon /> },
       { to: '/admin/duties', label: 'Campus Duties', icon: <ShieldCheckIcon /> },
       { to: '/admin/campus-structure', label: 'Campus Builder', icon: <BuildingIcon /> },
     ],
@@ -122,8 +125,9 @@ export const SYSTEM_ADMIN_NAV = [
     ],
   },
   {
-    section: 'Data Safety',
+    section: 'Data Management',
     items: [
+      { to: '/admin/import', label: 'Import Center', icon: <DatabaseIcon /> },
       { to: '/admin/backup', label: 'Backup & Restore', icon: <DatabaseIcon /> },
       { to: '/admin/data-retention', label: 'Data Retention & Purge', icon: <TrashNavIcon /> },
     ],
@@ -156,7 +160,6 @@ export const PRINCIPAL_NAV = [
       { to: '/principal/dashboard', label: 'Home', icon: <GridIcon />, end: true },
       { to: '/announcements', label: 'Announcements', icon: <MegaphoneIcon /> },
       { to: '/principal/student-attendance', label: 'Student Attendance', icon: <AcademicCapIcon /> },
-      { to: '/principal/attendance', label: 'Faculty Attendance', icon: <AttendanceNavIcon /> },
       { to: '/principal/duties', label: 'Campus Duties', icon: <ShieldCheckIcon /> },
       { to: '/principal/campus-structure', label: 'Campus Structure', icon: <BuildingIcon /> },
       { to: '/principal/class-timetable', label: 'Classwise Timetable', icon: <BookIcon /> },
@@ -188,7 +191,6 @@ export const GOVERNANCE_NAV = [
       { to: '/governance', label: 'Command Center', icon: <GridIcon />, end: true },
       { to: '/announcements', label: 'Announcements', icon: <MegaphoneIcon /> },
       { to: '/governance/student-attendance', label: 'Student Attendance', icon: <AcademicCapIcon /> },
-      { to: '/governance/attendance', label: 'Live Attendance', icon: <AttendanceNavIcon /> },
       { to: '/governance/duties', label: 'Campus Duties', icon: <ShieldCheckIcon /> },
     ],
   },

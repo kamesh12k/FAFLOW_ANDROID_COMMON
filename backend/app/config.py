@@ -1,5 +1,10 @@
+import os
 from typing import List
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+NON_DEV_ENVIRONMENTS = {"production", "prod", "staging", "stage"}
 
 
 class Settings(BaseSettings):
@@ -26,8 +31,55 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
     SECRET_KEY: str
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 259200  # 180 days (avoids daily re-login on mobile & web)
+    ENVIRONMENT: str = "development"
+    ALGORITHM: str = "RS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days
+
+    # ---------- OIDC / RS256 / GOVERNANCE OS Integration ----------
+    OIDC_JWKS_URL: str = ""
+    OIDC_ISSUER: str = "https://auth.governence.internal"
+    OIDC_AUDIENCE: str = "governence-platform"
+    OIDC_JWKS_TTL_SECONDS: int = 3600
+    OIDC_PRIVATE_KEY_PEM: str = ""
+    OIDC_PUBLIC_KEY_PEM: str = ""
+    OIDC_KEY_ID: str = "faflow-local-rs256"
+    GOVERNANCE_OS_BASE_URL: str = ""
+    GOVERNANCE_INTERNAL_TOKEN: str = ""
+    OPA_URL: str = ""
+
+    # ---------- HttpOnly Session Cookies ----------
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "strict"
+    ACCESS_COOKIE_NAME: str = "faflow_access_token"
+    REFRESH_COOKIE_NAME: str = "faflow_refresh_token"
+
+    @model_validator(mode="after")
+    def validate_security_settings(self) -> "Settings":
+        gov_env = (os.getenv("GOVERNENCE_ENV") or "").strip()
+        if gov_env and "ENVIRONMENT" not in self.model_fields_set:
+            self.ENVIRONMENT = gov_env
+        env_norm = (self.ENVIRONMENT or "development").strip().lower()
+        if env_norm in NON_DEV_ENVIRONMENTS:
+            if self.ALGORITHM != "RS256":
+                raise ValueError(
+                    f"ALGORITHM must be 'RS256' in {env_norm} environment (got {self.ALGORITHM!r})"
+                )
+            if self.ACCESS_TOKEN_EXPIRE_MINUTES <= 0 or self.ACCESS_TOKEN_EXPIRE_MINUTES > 15:
+                raise ValueError(
+                    f"ACCESS_TOKEN_EXPIRE_MINUTES must be <= 15 in {env_norm} environment "
+                    f"(got {self.ACCESS_TOKEN_EXPIRE_MINUTES})"
+                )
+            if "COOKIE_SECURE" not in self.model_fields_set:
+                self.COOKIE_SECURE = True
+        return self
+
+    @property
+    def is_non_dev_env(self) -> bool:
+        return any(
+            (val or "").strip().lower() in NON_DEV_ENVIRONMENTS
+            for val in (os.getenv("GOVERNENCE_ENV"), os.getenv("ENVIRONMENT"), self.ENVIRONMENT)
+        )
 
     # ---------- Customization: schedule shape ----------
     PERIODS_PER_DAY: int = 5

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import AdminClasses from '../pages/admin/Classes'
-import { classesApi, departmentsApi, roomsApi } from '../api/services'
+import { classesApi, departmentsApi, roomsApi, teachersApi } from '../api/services'
 
 vi.mock('../api/services', () => ({
   classesApi: {
@@ -17,6 +17,9 @@ vi.mock('../api/services', () => ({
     list: vi.fn(),
   },
   roomsApi: {
+    list: vi.fn(),
+  },
+  teachersApi: {
     list: vi.fn(),
   },
   classRollRulesApi: {
@@ -69,6 +72,7 @@ describe('Bug 8 — /admin/classes Base Room Assignment', () => {
     vi.clearAllMocks()
     classesApi.list.mockResolvedValue({ data: mockClasses })
     roomsApi.list.mockResolvedValue({ data: mockRooms })
+    teachersApi.list.mockResolvedValue({ data: [] })
     departmentsApi.list.mockResolvedValue({ data: mockDepartments })
     classesApi.update.mockResolvedValue({ data: { ...mockClasses[0], default_room_id: 11, default_room_number: 'B-102' } })
   })
@@ -135,12 +139,18 @@ describe('Bug 8 — /admin/classes Base Room Assignment', () => {
 
     await waitFor(() => {
       expect(classesApi.update).toHaveBeenCalledWith(1, {
-        name: 'I CS',
-        section: 'A',
-        department_id: 1,
-        semester: 1,
         default_room_id: 11,
       })
     })
+  })
+
+  it('recovers from a failed class list request without reporting an empty directory', async () => {
+    classesApi.list.mockRejectedValueOnce(new Error('offline'))
+    render(<MemoryRouter><AdminClasses /></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load classes')
+    expect(screen.queryByText('No classes yet.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading classes' }))
+    expect(await screen.findByText('I CS')).toBeInTheDocument()
+    expect(classesApi.list).toHaveBeenCalledTimes(2)
   })
 })

@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import get_current_user, require_credentials_set
+from app.core.dependencies import get_current_user, require_credentials_set, _effective_role
 from app.models.user import User, Role
 from app.models.announcement import Announcement, AnnouncementAttachment
 from app.schemas.announcement import (
@@ -307,6 +307,7 @@ async def upload_attachment_stream(
 @router.get("/attachments/{attachment_id}/file")
 def download_attachment_file(
     attachment_id: int,
+    request: Request,
     token: Optional[str] = Query(None),
     current_user: Optional[User] = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -330,7 +331,7 @@ def download_attachment_file(
         # Check announcement visibility for current_user
         announcement = attachment.announcement
         if announcement:
-            if current_user.role in (Role.principal, Role.system_admin, Role.governance) or announcement.created_by_id == current_user.id:
+            if _effective_role(request, current_user) in ("PRINCIPAL", "SYSTEM_ADMIN", "GOVERNANCE") or announcement.created_by_id == current_user.id:
                 authorized = True
             else:
                 recipients = announcement_service.resolve_recipient_user_ids(db, announcement)

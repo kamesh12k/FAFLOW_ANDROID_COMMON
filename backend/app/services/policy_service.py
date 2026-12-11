@@ -32,26 +32,6 @@ INSTITUTIONAL_POLICY_SECTIONS = [
         required=True
     ),
     PolicySection(
-        id="geofence_attendance",
-        title="Attendance & Campus Geofencing Notice",
-        content=(
-            "FAFLOW verifies physical presence for staff check-in/check-out using designated campus geofence "
-            "coordinates. Location data is only queried at the moment of attendance validation and is not "
-            "used for continuous or background tracking."
-        ),
-        required=True
-    ),
-    PolicySection(
-        id="biometric",
-        title="Biometric & Face Recognition Policy",
-        content=(
-            "Where enabled by institution governance, facial recognition embeddings are processed on-device "
-            "or securely encrypted on institutional servers solely for identity verification during attendance marking. "
-            "Raw camera feeds are not retained after verification."
-        ),
-        required=True
-    ),
-    PolicySection(
         id="notifications",
         title="Notifications & Timetable Alerts",
         content=(

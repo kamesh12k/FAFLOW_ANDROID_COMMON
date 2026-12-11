@@ -1,7 +1,8 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, DateTime, func
+from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, DateTime, func, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class AcademicYear(Base):
@@ -14,6 +15,13 @@ class AcademicYear(Base):
     __tablename__ = "academic_years"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     name = Column(String(20), nullable=False, unique=True)  # "2026-2027"
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
@@ -33,6 +41,13 @@ class Semester(Base):
     __tablename__ = "semesters"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     academic_year_id = Column(Integer, ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False)
     name = Column(String(50), nullable=False)  # "Odd Semester", "Semester 1"
     start_date = Column(Date, nullable=False)

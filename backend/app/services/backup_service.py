@@ -50,7 +50,6 @@ BACKUP_TABLES = [
     "classes",
     "audit_logs",
     "calendar_days",
-    "campus_geofences",
     "institutions",
     "leave_requests",
     "operational_staff",
@@ -61,8 +60,6 @@ BACKUP_TABLES = [
     "students",
     "timetable_slots",
     "timetable_submissions",
-    "staff_attendance_records",
-    "biometric_policies",
     "feature_entitlements",
     "system_audit_logs",
     "alter_assignments",
@@ -111,8 +108,6 @@ _RESTORE_DELETE_ORDER = [
     "alter_assignments",
     "system_audit_logs",
     "feature_entitlements",
-    "biometric_policies",
-    "staff_attendance_records",
     "timetable_submissions",
     "timetable_slots",
     "students",
@@ -123,7 +118,6 @@ _RESTORE_DELETE_ORDER = [
     "operational_staff",
     "leave_requests",
     "institutions",
-    "campus_geofences",
     "calendar_days",
     "audit_logs",
     "classes",
@@ -506,27 +500,7 @@ def create_backup(
         snapshot["staff_credit_transactions"] = [dict(r) for r in staff_tx_rows]
         tables_dumped.append("staff_credit_transactions")
 
-        # 15. Campus geofences and staff attendance records
-        try:
-            geo_rows = db.execute(text("SELECT * FROM campus_geofences WHERE department_id = :dept_id"), {"dept_id": dept_id}).mappings().all()
-            snapshot["campus_geofences"] = [dict(r) for r in geo_rows]
-            tables_dumped.append("campus_geofences")
-        except Exception as e:
-            logger.warning("backup_service: skipping campus_geofences: %s", e)
-            snapshot["campus_geofences"] = []
-
-        try:
-            sar_rows = db.execute(text("""
-                SELECT * FROM staff_attendance_records
-                WHERE staff_id IN (SELECT id FROM operational_staff WHERE department_id = :dept_id)
-            """), {"dept_id": dept_id}).mappings().all()
-            snapshot["staff_attendance_records"] = [dict(r) for r in sar_rows]
-            tables_dumped.append("staff_attendance_records")
-        except Exception as e:
-            logger.warning("backup_service: skipping staff_attendance_records: %s", e)
-            snapshot["staff_attendance_records"] = []
-
-        # 16. Students and enrollments in department
+        # 15. Students and enrollments in department
         try:
             stu_rows = db.execute(text("""
                 SELECT * FROM students

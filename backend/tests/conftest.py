@@ -10,8 +10,8 @@ import os
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test.db")
 os.environ.setdefault("SKIP_DB_INIT", "1")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-unit-tests")
-os.environ.setdefault("ALGORITHM", "HS256")
-os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
+os.environ.setdefault("ALGORITHM", "RS256")
+os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
 os.environ.setdefault("FRONTEND_ORIGIN", '["http://localhost:5173"]')
 
 import pytest

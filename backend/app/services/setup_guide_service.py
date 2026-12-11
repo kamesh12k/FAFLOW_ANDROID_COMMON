@@ -11,7 +11,6 @@ from app.models.subject import Subject
 from app.models.student import Student
 from app.models.day_order_calendar import CalendarDay, DayType
 from app.models.timetable import TimetableSlot
-from app.models.campus_geofence import CampusGeofence
 from app.schemas.setup_guide import (
     SetupStepOut,
     SetupStepPrerequisite,
@@ -78,10 +77,6 @@ def get_setup_readiness(db: Session, tenant_department_id: Optional[int] = None)
             Class.department_id == tenant_department_id
         )
     timetable_slots_count = timetable_slots_query.scalar() or 0
-
-    geofences_count = db.query(func.count(CampusGeofence.id)).filter(
-        CampusGeofence.is_active == True
-    ).scalar() or 0
 
     # 2. Build Steps with Real Dependencies
     # Step 1: Departments
@@ -352,25 +347,6 @@ def get_setup_readiness(db: Session, tenant_department_id: Optional[int] = None)
         block_reason="Ensure Classes, Subjects, and Faculty exist before building timetable slots." if timetable_blocked else None,
     )
 
-    # Step 10: Campus Geofence & Governance Controls
-    step_geofences = SetupStepOut(
-        id="campus_geofence",
-        step_number=10,
-        title="Campus Geofence & Check-In Boundaries",
-        category="operations",
-        why_required="Defines geographical GPS polygons/radii for staff physical presence verification during mobile attendance check-in/out.",
-        what_depends_on_it=["Mobile Geofence Attendance", "Location Spoofing Prevention", "Attendance In-Campus Validation"],
-        required_fields=["Geofence Zone Name", "Latitude", "Longitude", "Radius in meters (or Polygon Boundary Coordinates)"],
-        config_url="/admin/geofences",
-        action_text="Configure Geofences",
-        current_count=geofences_count,
-        unit_label="active geofence zones",
-        status="ready" if geofences_count > 0 else "not_started",
-        is_complete=geofences_count > 0,
-        is_blocked=False,
-        prerequisites=[],
-    )
-
     all_steps = [
         step_departments,
         step_calendar_terms,
@@ -381,7 +357,6 @@ def get_setup_readiness(db: Session, tenant_department_id: Optional[int] = None)
         step_students,
         step_day_orders,
         step_timetable,
-        step_geofences,
     ]
 
     completed_steps = sum(1 for s in all_steps if s.is_complete)
@@ -406,15 +381,6 @@ def get_setup_readiness(db: Session, tenant_department_id: Optional[int] = None)
     ]
     missing_att = [r.title for r in student_att_reqs if not r.is_satisfied]
     att_status = "READY" if len(missing_att) == 0 else ("PARTIALLY_READY" if len(missing_att) <= 2 else "NOT_READY")
-
-    # Module: Staff Attendance
-    staff_att_reqs = [
-        SetupStepPrerequisite(id="teachers", title="Staff & Faculty", is_satisfied=teachers_count > 0, required_count=1, current_count=teachers_count),
-        SetupStepPrerequisite(id="campus_geofence", title="Campus Geofence", is_satisfied=geofences_count > 0, required_count=1, current_count=geofences_count),
-        SetupStepPrerequisite(id="day_orders", title="Day Order Calendar", is_satisfied=working_days_count > 0, required_count=1, current_count=working_days_count),
-    ]
-    missing_staff_att = [r.title for r in staff_att_reqs if not r.is_satisfied]
-    staff_att_status = "READY" if len(missing_staff_att) == 0 else "NOT_READY"
 
     # Module: Leaves & Approvals
     leave_reqs = [
@@ -475,17 +441,6 @@ def get_setup_readiness(db: Session, tenant_department_id: Optional[int] = None)
             action_text="View Substitutions",
             requirements=sub_reqs,
             missing_prerequisites=missing_sub,
-        ),
-        ModuleReadinessOut(
-            id="staff_attendance",
-            name="Staff Geofence Check-In",
-            description="Validates physical presence on campus for staff punch-in and duty logs.",
-            status=staff_att_status,
-            status_label="Geofence Enabled" if staff_att_status == "READY" else "Geofence Zone Needed",
-            route_url="/admin/attendance",
-            action_text="Open Staff Attendance",
-            requirements=staff_att_reqs,
-            missing_prerequisites=missing_staff_att,
         ),
         ModuleReadinessOut(
             id="leaves",

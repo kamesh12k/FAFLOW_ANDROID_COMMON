@@ -1,58 +1,77 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import PageLoader from '../components/common/PageLoader'
 
 export function ProtectedRoute() {
-  const { token, user } = useAuth()
-  return (token && user) ? <Outlet /> : <Navigate to="/login" replace />
+  const { user, loading, authLoading } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  return user ? <Outlet /> : <Navigate to="/login" replace />
 }
 
 export function GovernanceRoute() {
-  const { token, user, isGovernance, isSystemAdmin } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isGovernance, isSystemAdmin } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!isGovernance && !isSystemAdmin) return <Navigate to="/login" replace />
   return <Outlet />
 }
 
 export function AdminRoute() {
-  const { token, user, isAdmin, isPrincipal } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isAdmin, isPrincipal } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (isPrincipal) return <Navigate to="/principal/dashboard" replace />
   if (!isAdmin) return <Navigate to="/teacher/dashboard" replace />
   return <Outlet />
 }
 
 export function SystemAdminRoute() {
-  const { token, user, isSystemAdmin } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isSystemAdmin } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!isSystemAdmin) return <Navigate to="/admin/dashboard" replace />
   return <Outlet />
 }
 
+export function SystemAdminOrHodRoute() {
+  const { user, loading, authLoading, isSystemAdmin, isSuperAdmin, isSecondaryAdmin, isHod } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
+  if (!isSystemAdmin && !isSuperAdmin && !isSecondaryAdmin && !isHod) {
+    return <Navigate to="/admin/dashboard" replace />
+  }
+  return <Outlet />
+}
+
 export function PrincipalRoute() {
-  const { token, user, isPrincipal } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isPrincipal } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!isPrincipal) return <Navigate to="/login" replace />
   return <Outlet />
 }
 
 export function ManagerRoute() {
-  const { token, user, isManager } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isManager } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!isManager) return <Navigate to="/login" replace />
   return <Outlet />
 }
 
 export function StaffRoute() {
-  const { token, user, isStaff, isManager, isAdmin } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isStaff, isManager, isAdmin } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!isStaff && !isManager && !isAdmin) return <Navigate to="/login" replace />
   return <Outlet />
 }
 
 
 export function TeacherRoute() {
-  const { token, user, isPrincipal, isGovernance, isManager, isStaff, isAdmin } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isPrincipal, isGovernance, isManager, isStaff, isAdmin } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (isGovernance) return <Navigate to="/governance" replace />
   if (isPrincipal) return <Navigate to="/principal/dashboard" replace />
   if (isManager) return <Navigate to="/manager/dashboard" replace />
@@ -62,8 +81,9 @@ export function TeacherRoute() {
 
 
 export function GuestRoute() {
-  const { token, user, isAdmin, isPrincipal, isGovernance, isManager, isStaff, mustChangeCredentials } = useAuth()
-  if (!token || !user) return <Outlet />
+  const { user, loading, authLoading, isAdmin, isPrincipal, isGovernance, isManager, isStaff, mustChangeCredentials } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Outlet />
   if (mustChangeCredentials) return <Navigate to="/first-login-setup" replace />
   if (isGovernance) return <Navigate to="/governance" replace />
   if (isPrincipal) return <Navigate to="/principal/dashboard" replace />
@@ -81,12 +101,13 @@ export function RequireCredentialsSet() {
   return <Outlet />
 }
 
-/** The setup screen itself: needs a token, but is the one place explicitly
+/** The setup screen itself: needs an authenticated session, but is the one place explicitly
  * exempt from the credentials gate (and irrelevant once credentials are
  * already set, so it bounces forward instead of back). */
 export function FirstLoginSetupRoute() {
-  const { token, user, isAdmin, isPrincipal, isGovernance, isManager, isStaff, mustChangeCredentials } = useAuth()
-  if (!token || !user) return <Navigate to="/login" replace />
+  const { user, loading, authLoading, isAdmin, isPrincipal, isGovernance, isManager, isStaff, mustChangeCredentials } = useAuth()
+  if (loading || authLoading) return <PageLoader />
+  if (!user) return <Navigate to="/login" replace />
   if (!mustChangeCredentials) {
     if (isGovernance) return <Navigate to="/governance" replace />
     if (isPrincipal) return <Navigate to="/principal/dashboard" replace />

@@ -13,7 +13,6 @@ from app.models.campus_duty import (
     DutyType, DutyStatus, AssignmentStatus
 )
 from app.models.room import Room
-from app.models.staff_attendance import StaffAttendanceRecord
 from app.models.leave import LeaveRequest, LeaveStatus, AlterAssignment
 from app.models.timetable import TimetableSlot
 from app.models.day_order_calendar import CalendarDay, DayOrderCalendar
@@ -61,9 +60,16 @@ class CampusDutyService:
 
     @staticmethod
     def ensure_default_break_periods(db: Session, department_id: Optional[int] = None):
-        """Seeds standard break periods if none exist."""
-        existing = db.query(DutyBreakPeriod).count()
-        if existing > 0:
+        """Seeds standard break periods if none exist, or reactivates them if all existing are inactive."""
+        active_count = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).count()
+        if active_count > 0:
+            return
+
+        inactive_periods = db.query(DutyBreakPeriod).all()
+        if inactive_periods:
+            for bp in inactive_periods:
+                bp.is_active = True
+            db.commit()
             return
 
         defaults = [
@@ -419,29 +425,16 @@ class CampusDutyService:
 
             for assignment in active_assignments:
                 teacher = assignment.teacher
-                # Check if teacher has checked in today
-                att = db.query(StaffAttendanceRecord).filter(
-                    StaffAttendanceRecord.user_id == teacher.id,
-                    StaffAttendanceRecord.attendance_date == t_date
+                on_leave = db.query(LeaveRequest).filter(
+                    LeaveRequest.teacher_id == teacher.id,
+                    LeaveRequest.date == t_date,
+                    LeaveRequest.status == LeaveStatus.approved
                 ).first()
-
-                if att and att.check_in_time is not None and att.check_out_time is None:
-                    # Teacher is present and still on campus — no replacement needed
+                if not on_leave:
+                    # Teacher is not on approved leave — no replacement needed
                     continue
 
-                # Teacher is absent or unavailable — determine specific reason
-                if att and att.check_out_time is not None:
-                    reason = f"Auto: Checked out early at {att.check_out_time.strftime('%H:%M')}"
-                else:
-                    on_leave = db.query(LeaveRequest).filter(
-                        LeaveRequest.teacher_id == teacher.id,
-                        LeaveRequest.date == t_date,
-                        LeaveRequest.status == LeaveStatus.approved
-                    ).first()
-                    if on_leave:
-                        reason = f"Auto: On approved leave today ({on_leave.reason or 'Leave'})"
-                    else:
-                        reason = f"Auto: Not checked in by {effective_cutoff.strftime('%H:%M')}"
+                reason = f"Auto: On approved leave today ({on_leave.reason or 'Leave'})"
                 old_teacher_name = teacher.name or teacher.username
 
                 assignment.status = AssignmentStatus.REPLACED
@@ -572,6 +565,12 @@ class CampusDutyService:
         CampusDutyService.ensure_default_break_periods(db)
         day_order = CampusDutyService.get_day_order_for_date(db, target_date)
         break_periods = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).all()
+        if not break_periods:
+            all_bps = db.query(DutyBreakPeriod).all()
+            for bp in all_bps:
+                bp.is_active = True
+            db.commit()
+            break_periods = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).all()
 
         from app.models.campus_structure import CampusBlock
         blocks_q = db.query(CampusBlock).filter(CampusBlock.is_active == True)
@@ -588,7 +587,7 @@ class CampusDutyService:
                 primary_dept_id = block.department_id or (next(iter(block_depts)) if block_depts else department_id)
 
                 for bp in break_periods:
-                    if day_order is not None:
+                    if day_order is not None and bp.applicable_day_orders:
                         orders = [int(x.strip()) for x in bp.applicable_day_orders.split(",") if x.strip().isdigit()]
                         if orders and day_order not in orders:
                             continue
@@ -658,7 +657,7 @@ class CampusDutyService:
         else:
             # Fallback if campus has no blocks configured yet (preserves backward compatibility and unit tests)
             for bp in break_periods:
-                if day_order is not None:
+                if day_order is not None and bp.applicable_day_orders:
                     orders = [int(x.strip()) for x in bp.applicable_day_orders.split(",") if x.strip().isdigit()]
                     if orders and day_order not in orders:
                         continue
@@ -1145,30 +1144,21 @@ class CampusDutyService:
             reasons: List[str] = []
             score = 100.0
 
-            # 1. Attendance Check (Authoritative presence if duty is today)
+            # 1. Availability Check (based on approved leave if duty is today)
             present_today = True
             if duty.duty_date == date.today():
-                att_record = db.query(StaffAttendanceRecord).filter(
-                    StaffAttendanceRecord.user_id == t.id,
-                    StaffAttendanceRecord.attendance_date == duty.duty_date
+                on_leave_today = db.query(LeaveRequest).filter(
+                    LeaveRequest.teacher_id == t.id,
+                    LeaveRequest.date == duty.duty_date,
+                    LeaveRequest.status == LeaveStatus.approved
                 ).first()
-                if not att_record or att_record.check_in_time is None:
-                    present_today = False
-                    if require_checked_in:
-                        is_eligible = False
-                        exclusion_reason = "Teacher has not checked in today"
-                    else:
-                        # Faculty can still be chosen initially!
-                        # If absent at duty cutoff, autonomous scheduler will auto-replace them.
-                        score -= 10.0
-                        reasons.append("Pending check-in (Auto-swaps if absent)")
-                elif att_record.check_out_time is not None:
+                if on_leave_today:
                     present_today = False
                     is_eligible = False
-                    exclusion_reason = "Teacher has already checked out"
+                    exclusion_reason = "Teacher is on approved leave today"
                 else:
                     present_today = True
-                    reasons.append("Present & Checked in today")
+                    reasons.append("Available today (not on leave)")
             else:
                 reasons.append("Scheduled date")
 
@@ -1465,10 +1455,10 @@ class CampusDutyService:
 
     @staticmethod
     def auto_assign_all_for_date(db: Session, target_date: date, department_id: Optional[int] = None, user_id: Optional[int] = None) -> Dict[str, Any]:
-        duties = db.query(CampusDuty).filter(
-            CampusDuty.duty_date == target_date,
-            or_(CampusDuty.department_id == department_id, CampusDuty.department_id == None)
-        ).all()
+        q = db.query(CampusDuty).filter(CampusDuty.duty_date == target_date)
+        if department_id is not None:
+            q = q.filter(or_(CampusDuty.department_id == department_id, CampusDuty.department_id == None))
+        duties = q.all()
 
         total_duties = len(duties)
         total_assigned = 0
@@ -1594,7 +1584,7 @@ class CampusDutyService:
 
             if activate_discipline:
                 discipline_duties = CampusDutyService.generate_discipline_duties(
-                    db, target_date=d_date, department_id=None, user_id=user_id
+                    db, target_date=d_date, department_id=None, user_id=user_id, auto_assign=True
                 )
 
             if activate_wing:

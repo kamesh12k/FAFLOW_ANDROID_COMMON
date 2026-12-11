@@ -12,11 +12,10 @@ def test_get_current_policy(client: TestClient):
     assert res.status_code == 200
     data = res.json()
     assert data["version"] == "v1.0.0"
-    assert len(data["sections"]) >= 4
+    assert len(data["sections"]) >= 2
     section_ids = [s["id"] for s in data["sections"]]
     assert "privacy" in section_ids
     assert "terms" in section_ids
-    assert "geofence_attendance" in section_ids
 
 
 def test_accept_policy_lifecycle(client: TestClient, db_session: Session, test_teacher: User):

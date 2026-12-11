@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -248,7 +248,7 @@ class TestFlexibleLeaveWorkflow:
         self, db_session: Session, faculty_users, working_calendar_day
     ):
         teacher_a, teacher_b, _, admin = faculty_users
-        future_date = date(2026, 11, 10)
+        future_date = date.today() + timedelta(days=5)
         cal_day = db_session.query(CalendarDay).filter(CalendarDay.date == future_date).first()
         if not cal_day:
             cal_day = CalendarDay(date=future_date, day_type=DayType.working, day_order=3)

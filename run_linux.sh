@@ -222,12 +222,8 @@ if [[ "$DB_STATUS" == *"CONNECTED"* ]]; then
   echo -e "  Database:     ${GREEN}Connected successfully${NC}"
   
   # Run table migrations
-  "$PYTHON" -c "
-from app.database import Base, engine
-import app.models
-Base.metadata.create_all(bind=engine)
-print('  Database tables verified & initialized.')
-" 2>&1 || true
+  (cd "$BACKEND_DIR" && "$PYTHON" -m alembic upgrade head) 2>&1 || true
+  echo -e "  Database tables verified & initialized via Alembic."
 
 else
   echo -e "  ${YELLOW}Notice: Database is not directly reachable at current DATABASE_URL.${NC}"

@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Enum, DateTime, Date, Text, func, JSON
+from sqlalchemy import Column, Integer, String, ForeignKey, Enum, DateTime, Date, Text, func, JSON, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class StaffCategory(str, enum.Enum):
@@ -28,6 +29,13 @@ class OperationalStaff(Base):
     __tablename__ = "operational_staff"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     employee_code = Column(String(50), nullable=False, unique=True, index=True)
     full_name = Column(String(150), nullable=False, index=True)
     category = Column(Enum(StaffCategory, name="staff_category", create_type=False), nullable=False, index=True)

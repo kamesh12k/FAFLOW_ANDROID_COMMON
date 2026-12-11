@@ -1,18 +1,55 @@
 import { useEffect, useState, useMemo } from 'react'
-import { classesApi, departmentsApi, roomsApi } from '../../api/services'
+import { classesApi, departmentsApi, roomsApi, teachersApi } from '../../api/services'
 import { Spinner, ErrorAlert, Modal, EmptyState } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import RollConfigurationModal from './RollConfigurationModal'
 import BulkStudentImportModal from './BulkStudentImportModal'
 import AcademicRolloverModal from './AcademicRolloverModal'
 
+const fetchTeachers = () => teachersApi.list(true)
+const fetchRooms = () => roomsApi.list()
+
+function useClassLookup(fetchOptions, userId, departmentId, isSystemAdmin) {
+  const [options, setOptions] = useState([])
+  const [status, setStatus] = useState('loading')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    setStatus('loading')
+    setOptions([])
+    fetchOptions().then(({ data }) => {
+      if (current) {
+        setOptions(data || [])
+        setStatus('ready')
+      }
+    }).catch(() => {
+      if (current) setStatus('failed')
+    })
+    return () => { current = false }
+  }, [fetchOptions, userId, departmentId, isSystemAdmin, attempt])
+  return { options, status, retry: () => setAttempt(n => n + 1) }
+}
+
+function LookupNotice({ lookup, label }) {
+  if (lookup.status === 'ready') return null
+  if (lookup.status === 'loading') return <p role="status">Loading {label}…</p>
+  return <div className="my-2">
+    <p role="alert">Couldn’t load {label}.</p>
+    <button type="button" className="btn-secondary mt-1" onClick={lookup.retry}>Retry {label}</button>
+  </div>
+}
+
 export default function AdminClasses() {
   const { user, isSystemAdmin } = useAuth()
 
   const [classes, setClasses] = useState([])
   const [departments, setDepartments] = useState([])
-  const [rooms, setRooms] = useState([])
+  const roomLookup = useClassLookup(fetchRooms, user?.id, user?.department_id, isSystemAdmin)
+  const teacherLookup = useClassLookup(fetchTeachers, user?.id, user?.department_id, isSystemAdmin)
+  const rooms = roomLookup.options
+  const teachers = teacherLookup.options
   const [loading, setLoading] = useState(true)
+  const [listFailed, setListFailed] = useState(false)
 
   // Roll Configuration & Import & Rollover State
   const [rollModalOpen, setRollModalOpen] = useState(false)
@@ -22,7 +59,7 @@ export default function AdminClasses() {
 
   // Single Add Class State
   const [modalOpen, setModalOpen] = useState(false)
-  const [form, setForm] = useState({ name: '', section: '', department_id: '', semester: 1, default_room_id: '' })
+  const [form, setForm] = useState({ name: '', section: '', department_id: '', semester: 1, default_room_id: '', incharge_teacher_id: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -48,7 +85,7 @@ export default function AdminClasses() {
   // Edit Class State
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [selectedClass, setSelectedClass] = useState(null)
-  const [editForm, setEditForm] = useState({ name: '', section: '', department_id: '', semester: 1, default_room_id: '' })
+  const [editForm, setEditForm] = useState({ name: '', section: '', department_id: '', semester: 1, default_room_id: '', incharge_teacher_id: '' })
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState('')
 
@@ -65,11 +102,21 @@ export default function AdminClasses() {
   const [roomAssignSaving, setRoomAssignSaving] = useState(false)
   const [roomAssignError, setRoomAssignError] = useState('')
 
-  const load = () => classesApi.list().then(r => setClasses(r.data)).finally(() => setLoading(false))
+  const load = async () => {
+    setLoading(true)
+    setListFailed(false)
+    try {
+      const response = await classesApi.list()
+      setClasses(response.data)
+    } catch {
+      setListFailed(true)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
     load()
-    roomsApi.list().then(r => setRooms(r.data)).catch(() => {})
     // Load ALL departments (include_global=true) so deptName lookup works for every class in the table.
     departmentsApi.list(true).then(r => {
       const allDepts = r.data
@@ -86,7 +133,7 @@ export default function AdminClasses() {
         setBulkForm(bf => ({ ...bf, department_id: deptId }))
       }
     })
-  }, [isSystemAdmin, user])
+  }, [isSystemAdmin, user?.id, user?.department_id])
 
   // Departments available for creation based on role
   const formDepts = (!isSystemAdmin && user?.department_id)
@@ -106,9 +153,10 @@ export default function AdminClasses() {
         department_id: Number(targetDeptId),
         semester: Number(form.semester),
         default_room_id: form.default_room_id ? Number(form.default_room_id) : null,
+        incharge_teacher_id: form.incharge_teacher_id ? Number(form.incharge_teacher_id) : null,
       })
       setModalOpen(false)
-      setForm({ name: '', section: '', department_id: !isSystemAdmin && user?.department_id ? String(user.department_id) : '', semester: 1, default_room_id: '' })
+      setForm({ name: '', section: '', department_id: !isSystemAdmin && user?.department_id ? String(user.department_id) : '', semester: 1, default_room_id: '', incharge_teacher_id: '' })
       load()
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to create class.')
@@ -204,6 +252,7 @@ export default function AdminClasses() {
       department_id: cls.department_id,
       semester: cls.semester,
       default_room_id: cls.default_room_id ? String(cls.default_room_id) : '',
+      incharge_teacher_id: cls.incharge_teacher_id ? String(cls.incharge_teacher_id) : '',
     })
     setEditError('')
     setEditModalOpen(true)
@@ -220,6 +269,7 @@ export default function AdminClasses() {
         department_id: Number(editForm.department_id),
         semester: Number(editForm.semester),
         default_room_id: editForm.default_room_id ? Number(editForm.default_room_id) : null,
+        incharge_teacher_id: editForm.incharge_teacher_id ? Number(editForm.incharge_teacher_id) : null,
       })
       setEditModalOpen(false)
       load()
@@ -264,10 +314,6 @@ export default function AdminClasses() {
     setRoomAssignSaving(true)
     try {
       await classesApi.update(selectedClassForRoom.id, {
-        name: selectedClassForRoom.name,
-        section: selectedClassForRoom.section,
-        department_id: selectedClassForRoom.department_id,
-        semester: selectedClassForRoom.semester,
         default_room_id: targetRoomId ? Number(targetRoomId) : null,
       })
       setAssignRoomModalOpen(false)
@@ -384,6 +430,7 @@ export default function AdminClasses() {
             <input
               type="text"
               placeholder="Search by name, section, department, room..."
+              aria-label="Search classes"
               className="input pl-9 text-xs py-2 w-full"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -423,13 +470,18 @@ export default function AdminClasses() {
         </div>
 
         <div className="text-xs text-gray-500 font-medium self-end md:self-center flex items-center gap-2">
-          <span>Showing <b>{processedClasses.length}</b> of <b>{classes.length}</b> classes</span>
+          {!loading && !listFailed && <span>Showing <b>{processedClasses.length}</b> of <b>{classes.length}</b> classes</span>}
         </div>
       </div>
 
       <div className="card overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-12"><Spinner /></div>
+        ) : listFailed ? (
+          <div className="p-4">
+            <p role="alert">Couldn’t load classes.</p>
+            <button type="button" className="btn-secondary mt-2" onClick={load}>Retry loading classes</button>
+          </div>
         ) : classes.length === 0 ? (
           <EmptyState message="No classes yet." />
         ) : processedClasses.length === 0 ? (
@@ -453,6 +505,7 @@ export default function AdminClasses() {
                   { key: 'department', label: 'Department' },
                   { key: 'semester', label: 'Semester' },
                   { key: 'room', label: 'Base Room' },
+                  { key: 'incharge', label: 'Class Incharge' },
                 ].map(col => (
                   <th
                     key={col.key}
@@ -512,6 +565,15 @@ export default function AdminClasses() {
                         </button>
                       ) : (
                         <span className="text-gray-400 text-xs italic">Unassigned</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3 text-xs">
+                      {c.incharge_teacher_name ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          {c.incharge_teacher_name}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 italic">Unassigned</span>
                       )}
                     </td>
 
@@ -586,9 +648,11 @@ export default function AdminClasses() {
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">Base / Default Classroom (Optional)</label>
+            <LookupNotice lookup={roomLookup} label="rooms" />
             <select
               className="input"
               value={form.default_room_id}
+              disabled={roomLookup.status !== "ready"}
               onChange={e => setForm({ ...form, default_room_id: e.target.value })}
             >
               <option value="">No base room (Unassigned)</option>
@@ -599,6 +663,23 @@ export default function AdminClasses() {
               ))}
             </select>
             <p className="text-[11px] text-gray-400 mt-1">Assigns a dedicated home classroom for this class.</p>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">Class Incharge (Optional)</label>
+            <LookupNotice lookup={teacherLookup} label="teachers" />
+            <select
+              className="input"
+              value={form.incharge_teacher_id}
+              disabled={teacherLookup.status !== "ready"}
+              onChange={e => setForm({ ...form, incharge_teacher_id: e.target.value })}
+            >
+              <option value="">None (No class incharge)</option>
+              {teachers.map(t => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.email})
+                </option>
+              ))}
+            </select>
           </div>
           <div className="flex gap-2 pt-1">
             <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary flex-1">Cancel</button>
@@ -737,15 +818,32 @@ export default function AdminClasses() {
 
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">Base / Default Classroom (Optional)</label>
+            <LookupNotice lookup={roomLookup} label="rooms" />
             <select
               className="input"
               value={bulkForm.default_room_id}
+              disabled={roomLookup.status !== "ready"}
               onChange={e => setBulkForm({ ...bulkForm, default_room_id: e.target.value })}
             >
               <option value="">No base room (Unassigned)</option>
               {rooms.map(r => (
                 <option key={r.id} value={r.id}>
                   {r.room_number} ({r.room_type} · Cap: {r.capacity})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">Class Incharge (Optional)</label>
+            <select
+              className="input"
+              value={editForm.incharge_teacher_id}
+              onChange={e => setEditForm({ ...editForm, incharge_teacher_id: e.target.value })}
+            >
+              <option value="">None (No class incharge)</option>
+              {teachers.map(t => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.email})
                 </option>
               ))}
             </select>
@@ -800,15 +898,34 @@ export default function AdminClasses() {
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">Base / Default Classroom (Optional)</label>
+            <LookupNotice lookup={roomLookup} label="rooms" />
             <select
               className="input"
               value={editForm.default_room_id}
+              disabled={roomLookup.status !== "ready"}
               onChange={e => setEditForm({ ...editForm, default_room_id: e.target.value })}
             >
               <option value="">No base room (Unassigned)</option>
               {rooms.map(r => (
                 <option key={r.id} value={r.id}>
                   {r.room_number} ({r.room_type} · Cap: {r.capacity})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1">Class Incharge (Optional)</label>
+            <LookupNotice lookup={teacherLookup} label="teachers" />
+            <select
+              className="input"
+              value={editForm.incharge_teacher_id}
+              disabled={teacherLookup.status !== "ready"}
+              onChange={e => setEditForm({ ...editForm, incharge_teacher_id: e.target.value })}
+            >
+              <option value="">None (No class incharge)</option>
+              {teachers.map(t => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.email})
                 </option>
               ))}
             </select>
@@ -888,10 +1005,12 @@ export default function AdminClasses() {
             <label htmlFor="quick-assign-room-select" className="block text-xs font-medium text-gray-700 mb-1">
               Select Base Classroom
             </label>
+            <LookupNotice lookup={roomLookup} label="rooms" />
             <select
               id="quick-assign-room-select"
               className="input w-full"
               value={targetRoomId}
+              disabled={roomLookup.status !== "ready"}
               onChange={e => setTargetRoomId(e.target.value)}
             >
               <option value="">No base room (Unassigned / Floating)</option>
@@ -908,7 +1027,7 @@ export default function AdminClasses() {
               })}
             </select>
             <p className="text-[11px] text-gray-400 mt-1.5">
-              Designates the primary home classroom where this class attends scheduled lectures. Automatically synchronizes with Campus Structure.
+              Assigning an occupied room transfers it from its current primary class.
             </p>
           </div>
 
@@ -916,7 +1035,7 @@ export default function AdminClasses() {
             <button type="button" onClick={() => setAssignRoomModalOpen(false)} className="btn-secondary flex-1">
               Cancel
             </button>
-            <button type="submit" disabled={roomAssignSaving} className="btn-primary flex-1">
+            <button type="submit" disabled={roomAssignSaving || roomLookup.status !== "ready"} className="btn-primary flex-1">
               {roomAssignSaving ? 'Saving…' : 'Save Room Assignment'}
             </button>
           </div>

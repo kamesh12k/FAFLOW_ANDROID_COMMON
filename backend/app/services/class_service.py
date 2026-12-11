@@ -1,7 +1,10 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from fastapi import HTTPException
 
 from app.models.class_ import Class
+from app.models.room import Room
+from app.models.user import User
+from app.services.room_assignment_lock import lock_room_assignment
 from app.models.timetable import TimetableSlot
 from app.schemas.class_ import ClassCreate, ClassUpdate, ClassOut, BulkClassCreate, BulkClassCreateOut
 def _enrich_class(cls: Class) -> ClassOut:
@@ -14,14 +17,22 @@ def _enrich_class(cls: Class) -> ClassOut:
         default_room_id=cls.default_room_id,
         default_room_number=cls.default_room.room_number if cls.default_room else None,
         default_room_type=cls.default_room.room_type.value if cls.default_room and hasattr(cls.default_room.room_type, "value") else (str(cls.default_room.room_type) if cls.default_room else None),
+        incharge_teacher_id=cls.incharge_teacher_id,
+        incharge_teacher_name=cls.incharge_teacher.name if cls.incharge_teacher else None,
         created_at=cls.created_at,
     )
 
 
-def list_classes(db: Session, tenant_department_id: int | None = None) -> list[ClassOut]:
+def list_classes(db: Session, tenant_department_id: int | None = None, *, incharge_teacher_id: int | None = None) -> list[ClassOut]:
     # Classes are global. tenant_department_id is deliberately ignored for
     # read access; it remains relevant only when an admin changes ownership.
-    classes = db.query(Class).order_by(Class.name, Class.section).all()
+    query = db.query(Class).options(
+        joinedload(Class.default_room).load_only(Room.room_number, Room.room_type),
+        joinedload(Class.incharge_teacher).load_only(User.name),
+    )
+    if incharge_teacher_id is not None:
+        query = query.filter(Class.incharge_teacher_id == incharge_teacher_id)
+    classes = query.order_by(Class.name, Class.section).all()
     return [_enrich_class(c) for c in classes]
 
 
@@ -42,6 +53,7 @@ def create_class(data: ClassCreate, db: Session, tenant_department_id: int | Non
         department_id=dept_id,
         semester=data.semester,
         default_room_id=data.default_room_id,
+        incharge_teacher_id=data.incharge_teacher_id,
     )
     db.add(cls)
     db.commit()
@@ -136,13 +148,26 @@ def bulk_create_classes(
 
 
 def update_class(class_id: int, data: ClassUpdate, db: Session, tenant_department_id: int | None = None) -> ClassOut:
+    update_dict = data.model_dump(exclude_unset=True)
+    if "default_room_id" in update_dict:
+        lock_room_assignment(db)
     cls = db.query(Class).filter(Class.id == class_id).first()
     if not cls:
         raise HTTPException(status_code=404, detail="Class not found")
     if tenant_department_id is not None and cls.department_id != tenant_department_id:
         raise HTTPException(status_code=403, detail="You can only edit classes belonging to your own department")
         
-    update_dict = data.model_dump(exclude_unset=True)
+    new_room_id = update_dict.get("default_room_id")
+    if new_room_id is not None:
+        room = db.get(Room, new_room_id)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Room not found")
+        if room.primary_class_id and room.primary_class_id != cls.id:
+            previous = db.get(Class, room.primary_class_id)
+            if previous and previous.default_room_id == room.id:
+                if tenant_department_id is not None and previous.department_id != tenant_department_id:
+                    raise HTTPException(status_code=403, detail="Cannot transfer a room from another department's class")
+                previous.default_room_id = None
     for key, value in update_dict.items():
         if key == "department_id" and tenant_department_id is not None and value != tenant_department_id:
             raise HTTPException(status_code=403, detail="Cannot assign class to another department")
@@ -150,8 +175,6 @@ def update_class(class_id: int, data: ClassUpdate, db: Session, tenant_departmen
         
     # Bidirectional sync: keep Room.primary_class_id consistent with Class.default_room_id
     if "default_room_id" in update_dict:
-        from app.models.room import Room
-        new_room_id = update_dict["default_room_id"]
         # Clear previous room's primary_class_id if it pointed to this class
         db.query(Room).filter(Room.primary_class_id == cls.id).update({Room.primary_class_id: None}, synchronize_session=False)
         if new_room_id:

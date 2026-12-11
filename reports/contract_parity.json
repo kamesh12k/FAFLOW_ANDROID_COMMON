@@ -1,9 +1,9 @@
 {
   "summary": {
     "spec_source": "openapi_generated.yaml",
-    "spec_paths": 334,
+    "spec_paths": 347,
     "android_raw_calls": 90,
-    "frontend_raw_calls": 506,
+    "frontend_raw_calls": 525,
     "total_mismatches": 0,
     "high_severity": 0,
     "medium_severity": 0,
@@ -1112,6 +1112,22 @@
       "normalised": "/campus-duties/generate-exam-duties"
     },
     {
+      "original": "/campus-duties/next-6-day-orders",
+      "normalised": "/campus-duties/next-6-day-orders"
+    },
+    {
+      "original": "/campus-duties/autonomous-activate",
+      "normalised": "/campus-duties/autonomous-activate"
+    },
+    {
+      "original": "/campus-duties/autonomous-toggle",
+      "normalised": "/campus-duties/autonomous-toggle"
+    },
+    {
+      "original": "/campus-duties/auto-assign-all",
+      "normalised": "/campus-duties/auto-assign-all"
+    },
+    {
       "original": "/campus-duties/{duty_id}",
       "normalised": "/campus-duties/{*}"
     },
@@ -1122,22 +1138,6 @@
     {
       "original": "/campus-duties/{duty_id}/auto-assign",
       "normalised": "/campus-duties/{*}/auto-assign"
-    },
-    {
-      "original": "/campus-duties/autonomous-activate",
-      "normalised": "/campus-duties/autonomous-activate"
-    },
-    {
-      "original": "/campus-duties/next-6-day-orders",
-      "normalised": "/campus-duties/next-6-day-orders"
-    },
-    {
-      "original": "/campus-duties/autonomous-toggle",
-      "normalised": "/campus-duties/autonomous-toggle"
-    },
-    {
-      "original": "/campus-duties/auto-assign-all",
-      "normalised": "/campus-duties/auto-assign-all"
     },
     {
       "original": "/campus-duties/{duty_id}/assign",
@@ -1330,6 +1330,58 @@
     {
       "original": "/policy-settings/enforcement-mode/compliance-report",
       "normalised": "/policy-settings/enforcement-mode/compliance-report"
+    },
+    {
+      "original": "/data-import/modules",
+      "normalised": "/data-import/modules"
+    },
+    {
+      "original": "/data-import/dependency-order",
+      "normalised": "/data-import/dependency-order"
+    },
+    {
+      "original": "/data-import/modules/{module_id}/template",
+      "normalised": "/data-import/modules/{*}/template"
+    },
+    {
+      "original": "/data-import/dashboard",
+      "normalised": "/data-import/dashboard"
+    },
+    {
+      "original": "/data-import/inspect",
+      "normalised": "/data-import/inspect"
+    },
+    {
+      "original": "/data-import/validate",
+      "normalised": "/data-import/validate"
+    },
+    {
+      "original": "/data-import/execute",
+      "normalised": "/data-import/execute"
+    },
+    {
+      "original": "/data-import/batches",
+      "normalised": "/data-import/batches"
+    },
+    {
+      "original": "/data-import/batches/{batch_uuid}",
+      "normalised": "/data-import/batches/{*}"
+    },
+    {
+      "original": "/data-import/batches/{batch_uuid}/rows",
+      "normalised": "/data-import/batches/{*}/rows"
+    },
+    {
+      "original": "/data-import/batches/{batch_uuid}/report",
+      "normalised": "/data-import/batches/{*}/report"
+    },
+    {
+      "original": "/data-import/batches/{batch_uuid}/rollback",
+      "normalised": "/data-import/batches/{*}/rollback"
+    },
+    {
+      "original": "/data-import/saved-mappings",
+      "normalised": "/data-import/saved-mappings"
     },
     {
       "original": "/api/v1/health",
@@ -3028,6 +3080,62 @@
       "normalised": "/campus-duties/rules"
     },
     {
+      "original": "/data-import/modules",
+      "normalised": "/data-import/modules"
+    },
+    {
+      "original": "/data-import/dependency-order",
+      "normalised": "/data-import/dependency-order"
+    },
+    {
+      "original": "/data-import/dashboard",
+      "normalised": "/data-import/dashboard"
+    },
+    {
+      "original": "/data-import/modules/${moduleId}/template",
+      "normalised": "/data-import/modules/{*}/template"
+    },
+    {
+      "original": "/data-import/inspect",
+      "normalised": "/data-import/inspect"
+    },
+    {
+      "original": "/data-import/validate",
+      "normalised": "/data-import/validate"
+    },
+    {
+      "original": "/data-import/execute",
+      "normalised": "/data-import/execute"
+    },
+    {
+      "original": "/data-import/batches",
+      "normalised": "/data-import/batches"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}",
+      "normalised": "/data-import/batches/{*}"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/rows",
+      "normalised": "/data-import/batches/{*}/rows"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/report",
+      "normalised": "/data-import/batches/{*}/report"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/rollback",
+      "normalised": "/data-import/batches/{*}/rollback"
+    },
+    {
+      "original": "/data-import/saved-mappings",
+      "normalised": "/data-import/saved-mappings"
+    },
+    {
+      "original": "/data-import/saved-mappings",
+      "normalised": "/data-import/saved-mappings"
+    },
+    {
       "original": "/admin/secondary-admins/${id}/enable",
       "normalised": "/admin/secondary-admins/{*}/enable"
     },
@@ -3526,6 +3634,26 @@
     {
       "original": "/campus-duties/${dutyId}",
       "normalised": "/campus-duties/{*}"
+    },
+    {
+      "original": "/data-import/modules/${moduleId}/template",
+      "normalised": "/data-import/modules/{*}/template"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}",
+      "normalised": "/data-import/batches/{*}"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/rows",
+      "normalised": "/data-import/batches/{*}/rows"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/report",
+      "normalised": "/data-import/batches/{*}/report"
+    },
+    {
+      "original": "/data-import/batches/${batchUuid}/rollback",
+      "normalised": "/data-import/batches/{*}/rollback"
     },
     {
       "original": "/principal/overview",

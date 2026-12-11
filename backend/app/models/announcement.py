@@ -1,11 +1,12 @@
 import enum
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, ForeignKey,
-    DateTime, func, Index, UniqueConstraint
+    DateTime, func, Index, UniqueConstraint, text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class AnnouncementType(str, enum.Enum):
@@ -44,7 +45,13 @@ class Announcement(Base):
     __tablename__ = "announcements"
 
     id = Column(Integer, primary_key=True, index=True)
-    tenant_id = Column(String(50), default="default", nullable=False, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     title = Column(String(255), nullable=False)
     body = Column(Text, nullable=False)
     type = Column(String(30), default=AnnouncementType.GENERAL.value, nullable=False, index=True)
@@ -94,6 +101,13 @@ class AnnouncementTarget(Base):
     __tablename__ = "announcement_targets"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     announcement_id = Column(Integer, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False, index=True)
     target_type = Column(String(20), nullable=False, index=True)  # COLLEGE, DEPARTMENT, USER
     department_id = Column(Integer, ForeignKey("departments.id", ondelete="CASCADE"), nullable=True, index=True)
@@ -113,6 +127,13 @@ class AnnouncementAttachment(Base):
     __tablename__ = "announcement_attachments"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     announcement_id = Column(Integer, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False, index=True)
     file_name = Column(String(255), nullable=False)
     file_type = Column(String(100), nullable=False)
@@ -130,6 +151,13 @@ class AnnouncementRead(Base):
     __tablename__ = "announcement_reads"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     announcement_id = Column(Integer, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     first_viewed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -147,6 +175,13 @@ class AnnouncementAcknowledgement(Base):
     __tablename__ = "announcement_acknowledgements"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     announcement_id = Column(Integer, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     acknowledged_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -165,6 +200,13 @@ class AnnouncementMessage(Base):
     __tablename__ = "announcement_messages"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     announcement_id = Column(Integer, ForeignKey("announcements.id", ondelete="CASCADE"), nullable=False, index=True)
     parent_message_id = Column(Integer, ForeignKey("announcement_messages.id", ondelete="CASCADE"), nullable=True, index=True)
     author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -188,6 +230,13 @@ class MessageReaction(Base):
     __tablename__ = "message_reactions"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     message_id = Column(Integer, ForeignKey("announcement_messages.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     reaction = Column(String(20), nullable=False)  # emoji, e.g. 👍, ❤️, ✅, ❓, 👏
@@ -205,6 +254,13 @@ class MessageMention(Base):
     __tablename__ = "message_mentions"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     message_id = Column(Integer, ForeignKey("announcement_messages.id", ondelete="CASCADE"), nullable=False, index=True)
     mentioned_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     mention_text = Column(String(100), nullable=False)  # e.g. "@Dr. Kumar"
