@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main", "develop", "optimize/full-audit", "redesign/light-professional"]
   pull_request:
-    branches: ["main", "develop", "redesign/light-professional"]
+    branches: ["main", "develop", "redesign/light-professional", "master"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
