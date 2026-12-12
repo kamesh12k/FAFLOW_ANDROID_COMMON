@@ -56,6 +56,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Refresh
+      operationId: refresh_auth_refresh_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RefreshTokenRequest'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Logout
+      operationId: logout_auth_logout_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Get Me
+      operationId: get_me_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeOut'
+      security:
+      - HTTPBearer: []
+  /auth/switch-role:
+    post:
+      tags:
+      - Auth
+      summary: Switch Role
+      operationId: switch_role_auth_switch_role_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SwitchRoleRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /admin/setup-readiness:
     get:
       tags:
@@ -864,57 +945,6 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /teachers/me/biometrics/enroll:
-    post:
-      tags:
-      - Teachers
-      summary: Enroll My Biometrics
-      description: 'Registers that the authenticated user (faculty/staff) has captured
-        and verified
-
-        their facial biometric template on their mobile device.'
-      operationId: enroll_my_biometrics_teachers_me_biometrics_enroll_post
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserOut'
-      security:
-      - HTTPBearer: []
-  /teachers/{teacher_id}/biometrics/reset:
-    post:
-      tags:
-      - Teachers
-      summary: Reset Teacher Biometrics
-      description: 'Resets the stored facial biometric registration for a faculty
-        member.
-
-        Authorized for institutional and system administrators.'
-      operationId: reset_teacher_biometrics_teachers__teacher_id__biometrics_reset_post
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: teacher_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Teacher Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserOut'
         '422':
           description: Validation Error
           content:
@@ -3299,6 +3329,24 @@ paths:
               schema: {}
       security:
       - HTTPBearer: []
+  /classes/my-incharge:
+    get:
+      tags:
+      - Classes
+      summary: My Incharge Classes
+      operationId: my_incharge_classes_classes_my_incharge_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ClassOut'
+                type: array
+                title: Response My Incharge Classes Classes My Incharge Get
+      security:
+      - HTTPBearer: []
   /classes/{class_id}/faculty:
     get:
       tags:
@@ -5031,6 +5079,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /teacher/substitution/incoming:
+    get:
+      tags:
+      - Teacher Substitution
+      summary: Get Incoming Substitutions
+      operationId: get_incoming_substitutions_teacher_substitution_incoming_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: include_expired
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Expired
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncomingSubstitutionOut'
+                title: Response Get Incoming Substitutions Teacher Substitution Incoming
+                  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /teacher/substitution/assignments/{assignment_id}/accept:
+    post:
+      tags:
+      - Teacher Substitution
+      summary: Accept Incoming Substitution
+      operationId: accept_incoming_substitution_teacher_substitution_assignments__assignment_id__accept_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: assignment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Assignment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlterAssignmentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /teacher/substitution/assignments/{assignment_id}/decline:
+    post:
+      tags:
+      - Teacher Substitution
+      summary: Decline Incoming Substitution
+      operationId: decline_incoming_substitution_teacher_substitution_assignments__assignment_id__decline_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: assignment_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Assignment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /teacher/substitution/leave/{leave_id}/candidates:
     get:
       tags:
@@ -6077,25 +6213,6 @@ paths:
                 $ref: '#/components/schemas/StaffLedgerSummary'
       security:
       - HTTPBearer: []
-  /staff/me/biometrics/enroll:
-    post:
-      tags:
-      - Staff Portal
-      summary: Enroll Staff Biometrics
-      description: 'Registers that the authenticated staff member has captured and
-        verified
-
-        their facial biometric template on their device.'
-      operationId: enroll_staff_biometrics_staff_me_biometrics_enroll_post
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserOut'
-      security:
-      - HTTPBearer: []
   /admin/backups/schedule:
     get:
       tags:
@@ -6688,434 +6805,6 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
-  /geofences/test-location:
-    post:
-      tags:
-      - Campus Geofences
-      summary: Test Campus Location
-      description: 'Authoritative test of a GPS coordinate against active campus geofences.
-
-        Calculates exact boundary containment, distance to perimeter, and radius tolerance.'
-      operationId: test_campus_location_geofences_test_location_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LocationTestRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LocationTestResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /geofences/active:
-    get:
-      tags:
-      - Campus Geofences
-      summary: Get Active Geofences For Mobile
-      description: 'Returns active campus geofence perimeters for staff mobile attendance
-        verification.
-
-        Accessible to all authenticated faculty & staff.'
-      operationId: get_active_geofences_for_mobile_geofences_active_get
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: '#/components/schemas/GeofenceActiveOut'
-                type: array
-                title: Response Get Active Geofences For Mobile Geofences Active Get
-      security:
-      - HTTPBearer: []
-  /geofences/:
-    get:
-      tags:
-      - Campus Geofences
-      summary: List All Geofences Admin
-      description: Lists all campus geofences with administrative metadata (Admin
-        read-only).
-      operationId: list_all_geofences_admin_geofences__get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: is_active
-        in: query
-        required: false
-        schema:
-          type: boolean
-          description: Filter by active status
-          title: Is Active
-        description: Filter by active status
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/GeofenceOut'
-                title: Response List All Geofences Admin Geofences  Get
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-    post:
-      tags:
-      - Campus Geofences
-      summary: Create Geofence Admin
-      description: 'Creates a new circular or polygonal campus geofence.
-
-        SYSTEM_ADMIN only.'
-      operationId: create_geofence_admin_geofences__post
-      security:
-      - HTTPBearer: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeofenceCreate'
-      responses:
-        '201':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeofenceOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /geofences/{geofence_id}:
-    get:
-      tags:
-      - Campus Geofences
-      summary: Get Geofence Admin
-      description: Retrieves detailed geofence configuration (Admin read-only).
-      operationId: get_geofence_admin_geofences__geofence_id__get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: geofence_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Geofence Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeofenceOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-    put:
-      tags:
-      - Campus Geofences
-      summary: Update Geofence Admin
-      description: 'Updates an existing campus geofence boundary, radius, or polygon
-        vertices.
-
-        SYSTEM_ADMIN only.'
-      operationId: update_geofence_admin_geofences__geofence_id__put
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: geofence_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Geofence Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeofenceUpdate'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeofenceOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-    delete:
-      tags:
-      - Campus Geofences
-      summary: Delete Geofence Admin
-      description: 'Permanently deletes a campus geofence from the database.
-
-        SYSTEM_ADMIN only.'
-      operationId: delete_geofence_admin_geofences__geofence_id__delete
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: geofence_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Geofence Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /geofences/{geofence_id}/toggle:
-    patch:
-      tags:
-      - Campus Geofences
-      summary: Toggle Geofence Admin
-      description: 'Activates or deactivates an institutional geofence.
-
-        SYSTEM_ADMIN only.'
-      operationId: toggle_geofence_admin_geofences__geofence_id__toggle_patch
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: geofence_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Geofence Id
-      - name: is_active
-        in: query
-        required: true
-        schema:
-          type: boolean
-          description: Target active state
-          title: Is Active
-        description: Target active state
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeofenceOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /attendance/check-in:
-    post:
-      tags:
-      - Staff Attendance
-      summary: Check In
-      description: Processes staff shift check-in with server-side geofence and biometric
-        metadata verification.
-      operationId: check_in_attendance_check_in_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AttendanceCheckInRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttendanceRecordOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /attendance/check-out:
-    post:
-      tags:
-      - Staff Attendance
-      summary: Check Out
-      description: Processes staff shift check-out with server-side geofence verification.
-      operationId: check_out_attendance_check_out_post
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AttendanceCheckOutRequest'
-        required: true
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttendanceRecordOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-      security:
-      - HTTPBearer: []
-  /attendance/today:
-    get:
-      tags:
-      - Staff Attendance
-      summary: Get Today Summary
-      description: Returns the authenticated staff member's shift status for today.
-      operationId: get_today_summary_attendance_today_get
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttendanceTodaySummaryOut'
-      security:
-      - HTTPBearer: []
-  /attendance/my:
-    get:
-      tags:
-      - Staff Attendance
-      summary: Get My Attendance History
-      description: Retrieves paginated attendance history for the authenticated staff
-        member.
-      operationId: get_my_attendance_history_attendance_my_get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          maximum: 100
-          minimum: 1
-          default: 30
-          title: Limit
-      - name: offset
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 0
-          default: 0
-          title: Offset
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AttendanceRecordOut'
-                title: Response Get My Attendance History Attendance My Get
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /attendance/admin/live-status:
-    get:
-      tags:
-      - Staff Attendance
-      summary: Get Supervisor Live Status
-      description: Supervisor/HOD endpoint for real-time institutional staff shift
-        and presence tracking.
-      operationId: get_supervisor_live_status_attendance_admin_live_status_get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: department_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Department Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AttendanceSupervisorLiveStatusOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /attendance/admin/record/{record_id}:
-    delete:
-      tags:
-      - Staff Attendance
-      summary: Delete Attendance Record
-      description: Supervisor/Administrator endpoint to delete an individual attendance
-        record (for testing and administrative correction).
-      operationId: delete_attendance_record_attendance_admin_record__record_id__delete
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: record_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Record Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema: {}
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
   /system/dashboard:
     get:
       tags:
@@ -7155,8 +6844,8 @@ paths:
       tags:
       - Governance Control Plane
       summary: Create Institution
-      description: Creates a new institution with default feature entitlements and
-        biometric policy. SYSTEM_ADMIN only.
+      description: Creates a new institution with default feature entitlements. SYSTEM_ADMIN
+        only.
       operationId: create_institution_system_institutions_post
       requestBody:
         content:
@@ -7473,80 +7162,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /system/institutions/{institution_id}/biometric-policy:
-    get:
-      tags:
-      - Governance Control Plane
-      summary: Get Biometric Policy
-      description: Returns the institution biometric policy. SYSTEM_ADMIN only.
-      operationId: get_biometric_policy_system_institutions__institution_id__biometric_policy_get
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: institution_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Institution Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BiometricPolicyOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-    put:
-      tags:
-      - Governance Control Plane
-      summary: Update Biometric Policy
-      description: Updates the institution biometric policy. SYSTEM_ADMIN only. Every
-        change is audit logged.
-      operationId: update_biometric_policy_system_institutions__institution_id__biometric_policy_put
-      security:
-      - HTTPBearer: []
-      parameters:
-      - name: institution_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Institution Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BiometricPolicyUpdate'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BiometricPolicyOut'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
   /system/institutions/{institution_id}/policy:
     get:
       tags:
       - Governance Control Plane
       summary: Get Institution Policy
-      description: 'Returns the authoritative server-side policy for this institution.
-
-        Android and Web MUST call this endpoint before allowing sensitive operations.
-
-        Client-side cached flags MUST NOT override the response from this endpoint.'
+      description: Returns the authoritative server-side policy for this institution.
       operationId: get_institution_policy_system_institutions__institution_id__policy_get
       security:
       - HTTPBearer: []
@@ -8575,6 +8196,45 @@ paths:
       description: Complete student-by-period class attendance matrix for a date with
         conducted-only percentage calculations.
       operationId: get_class_period_matrix_student_attendance_principal_classes__class_id__matrix_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: class_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Class Id
+      - name: target_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Target Date
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassPeriodMatrixOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /student-attendance/incharge/classes/{class_id}/matrix:
+    get:
+      tags:
+      - Student Attendance
+      summary: Get Incharge Class Period Matrix
+      description: Whole-day period-by-period student attendance matrix for a class's
+        assigned Class Incharge.
+      operationId: get_incharge_class_period_matrix_student_attendance_incharge_classes__class_id__matrix_get
       security:
       - HTTPBearer: []
       parameters:
@@ -12986,13 +12646,76 @@ paths:
               schema: {}
       security:
       - HTTPBearer: []
+  /policy-settings/opa-input:
+    get:
+      tags:
+      - policy-settings
+      summary: Get Opa Policy Input
+      description: 'Build and inspect the OPA Rego input JSON bridging FeatureEntitlement,
+        BiometricPolicy,
+
+        PeriodConfig, and BusinessRule for the authenticated principal.'
+      operationId: get_opa_policy_input_policy_settings_opa_input_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: institution_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Institution Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /policy-settings/opa-evaluate:
+    post:
+      tags:
+      - policy-settings
+      summary: Evaluate Opa Policy
+      description: Evaluate a Rego policy rule against the caller's live institutional
+        governance context.
+      operationId: evaluate_opa_policy_policy_settings_opa_evaluate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpaEvaluateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
   /data-import/modules:
     get:
       tags:
       - Data Import
       summary: List Import Modules
-      description: Returns all supported institutional import modules, schemas, prerequisites,
+      description: 'Returns all supported institutional import modules, schemas, prerequisites,
         and sample rows.
+
+        Accessible strictly by System Administrators and Department Heads (HODs).'
       operationId: list_import_modules_data_import_modules_get
       responses:
         '200':
@@ -13069,8 +12792,11 @@ paths:
       tags:
       - Data Import
       summary: Get Import Dashboard
-      description: Returns live database-backed aggregate metrics for the Import Center
-        dashboard.
+      description: 'Returns live database-backed aggregate metrics for the Import
+        Center dashboard.
+
+        System Administrators see institution-wide metrics; HODs see department-scoped
+        metrics.'
       operationId: get_import_dashboard_data_import_dashboard_get
       responses:
         '200':
@@ -13115,8 +12841,11 @@ paths:
       tags:
       - Data Import
       summary: Validate Import Data
-      description: Executes full schema, type, foreign-key reference, and duplicate
+      description: 'Executes full schema, type, foreign-key reference, and duplicate
         validations against live database.
+
+        HODs are scoped to their department and prohibited from validating institutional
+        root modules.'
       operationId: validate_import_data_data_import_validate_post
       requestBody:
         content:
@@ -13144,8 +12873,11 @@ paths:
       tags:
       - Data Import
       summary: Execute Import
-      description: Executes the data import batch into PostgreSQL with rollback tracking
+      description: 'Executes the data import batch into PostgreSQL with rollback tracking
         and row-level auditing.
+
+        System Administrators can import institution-wide; HODs are scoped to their
+        department.'
       operationId: execute_import_data_import_execute_post
       requestBody:
         content:
@@ -13172,8 +12904,10 @@ paths:
       tags:
       - Data Import
       summary: List Import Batches
-      description: Lists historical import batches with filtering, pagination, and
+      description: 'Lists historical import batches with filtering, pagination, and
         sorting.
+
+        HODs only see batches created within their department.'
       operationId: list_import_batches_data_import_batches_get
       security:
       - HTTPBearer: []
@@ -13358,8 +13092,10 @@ paths:
       tags:
       - Data Import
       summary: Rollback Import Batch
-      description: Safely reverts newly created records belonging to a batch if no
+      description: 'Safely reverts newly created records belonging to a batch if no
         downstream records reference them.
+
+        HODs cannot rollback batches belonging to another department.'
       operationId: rollback_import_batch_data_import_batches__batch_uuid__rollback_post
       security:
       - HTTPBearer: []
@@ -14496,116 +14232,6 @@ components:
       - storage_key
       - created_at
       title: AttachmentOut
-    AttendanceCheckInRequest:
-      properties:
-        idempotency_key:
-          type: string
-          title: Idempotency Key
-          description: Unique client-generated UUID for deduplication
-        latitude:
-          type: number
-          maximum: 90.0
-          minimum: -90.0
-          title: Latitude
-        longitude:
-          type: number
-          maximum: 180.0
-          minimum: -180.0
-          title: Longitude
-        accuracy_meters:
-          type: number
-          maximum: 100.0
-          minimum: 0.0
-          title: Accuracy Meters
-        face_similarity_score:
-          type: number
-          maximum: 1.0
-          minimum: 0.0
-          title: Face Similarity Score
-        liveness_verified:
-          type: boolean
-          title: Liveness Verified
-          description: On-device liveness / PAD verification outcome
-        verification_method:
-          type: string
-          title: Verification Method
-          default: FACE_ON_DEVICE
-        device_reference:
-          anyOf:
-          - type: string
-            maxLength: 100
-          - type: 'null'
-          title: Device Reference
-        captured_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Captured At
-      type: object
-      required:
-      - idempotency_key
-      - latitude
-      - longitude
-      - accuracy_meters
-      - face_similarity_score
-      - liveness_verified
-      title: AttendanceCheckInRequest
-    AttendanceCheckOutRequest:
-      properties:
-        idempotency_key:
-          type: string
-          title: Idempotency Key
-          description: Unique client-generated UUID for deduplication
-        latitude:
-          type: number
-          maximum: 90.0
-          minimum: -90.0
-          title: Latitude
-        longitude:
-          type: number
-          maximum: 180.0
-          minimum: -180.0
-          title: Longitude
-        accuracy_meters:
-          type: number
-          maximum: 100.0
-          minimum: 0.0
-          title: Accuracy Meters
-        face_similarity_score:
-          type: number
-          maximum: 1.0
-          minimum: 0.0
-          title: Face Similarity Score
-        liveness_verified:
-          type: boolean
-          title: Liveness Verified
-          description: On-device liveness / PAD verification outcome
-        verification_method:
-          type: string
-          title: Verification Method
-          default: FACE_ON_DEVICE
-        device_reference:
-          anyOf:
-          - type: string
-            maxLength: 100
-          - type: 'null'
-          title: Device Reference
-        captured_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Captured At
-      type: object
-      required:
-      - idempotency_key
-      - latitude
-      - longitude
-      - accuracy_meters
-      - face_similarity_score
-      - liveness_verified
-      title: AttendanceCheckOutRequest
     AttendanceCorrectionRequest:
       properties:
         new_status:
@@ -14624,77 +14250,6 @@ components:
       required:
       - new_status
       title: AttendanceCorrectionRequest
-    AttendanceRecordOut:
-      properties:
-        id:
-          type: integer
-          title: Id
-        user_id:
-          type: integer
-          title: User Id
-        staff_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Staff Name
-        attendance_date:
-          type: string
-          format: date
-          title: Attendance Date
-        check_in_time:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Check In Time
-        check_out_time:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Check Out Time
-        status:
-          type: string
-          title: Status
-        check_in_geofence_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Check In Geofence Name
-        check_out_geofence_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Check Out Geofence Name
-        face_similarity_score:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Face Similarity Score
-        liveness_verified:
-          type: boolean
-          title: Liveness Verified
-        verification_method:
-          type: string
-          title: Verification Method
-        working_hours:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Working Hours
-        is_synced:
-          type: boolean
-          title: Is Synced
-          default: true
-      type: object
-      required:
-      - id
-      - user_id
-      - attendance_date
-      - status
-      - liveness_verified
-      - verification_method
-      title: AttendanceRecordOut
     AttendanceSessionOut:
       properties:
         id:
@@ -14830,77 +14385,6 @@ components:
       - leave_count
       - medical_count
       title: AttendanceSessionOut
-    AttendanceSupervisorLiveStatusOut:
-      properties:
-        total_staff:
-          type: integer
-          title: Total Staff
-        checked_in_count:
-          type: integer
-          title: Checked In Count
-        checked_out_count:
-          type: integer
-          title: Checked Out Count
-        absent_count:
-          type: integer
-          title: Absent Count
-        active_shifts:
-          items:
-            $ref: '#/components/schemas/AttendanceRecordOut'
-          type: array
-          title: Active Shifts
-        all_shifts:
-          items:
-            $ref: '#/components/schemas/AttendanceRecordOut'
-          type: array
-          title: All Shifts
-          default: []
-        anomalies_count:
-          type: integer
-          title: Anomalies Count
-          default: 0
-      type: object
-      required:
-      - total_staff
-      - checked_in_count
-      - checked_out_count
-      - absent_count
-      - active_shifts
-      title: AttendanceSupervisorLiveStatusOut
-    AttendanceTodaySummaryOut:
-      properties:
-        is_checked_in:
-          type: boolean
-          title: Is Checked In
-        is_checked_out:
-          type: boolean
-          title: Is Checked Out
-        check_in_time:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Check In Time
-        check_out_time:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Check Out Time
-        working_duration:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Working Duration
-        record:
-          anyOf:
-          - $ref: '#/components/schemas/AttendanceRecordOut'
-          - type: 'null'
-      type: object
-      required:
-      - is_checked_in
-      - is_checked_out
-      title: AttendanceTodaySummaryOut
     AttendanceType:
       type: string
       enum:
@@ -14956,6 +14440,40 @@ components:
       - details
       - created_at
       title: AuditLogOut
+    AuthMeOut:
+      properties:
+        user:
+          $ref: '#/components/schemas/UserOut'
+        active_role:
+          type: string
+          title: Active Role
+        roles:
+          items:
+            type: string
+          type: array
+          title: Roles
+          default: []
+        permissions:
+          items:
+            type: string
+          type: array
+          title: Permissions
+          default: []
+        tenant_id:
+          type: string
+          title: Tenant Id
+        department_id:
+          anyOf:
+          - type: integer
+          - type: string
+          - type: 'null'
+          title: Department Id
+      type: object
+      required:
+      - user
+      - active_role
+      - tenant_id
+      title: AuthMeOut
     AutoReplaceRequest:
       properties:
         target_date:
@@ -15280,75 +14798,6 @@ components:
       - last_restore_at
       title: BackupSummaryOut
       description: Aggregate stats for the dashboard summary bar.
-    BiometricPolicyOut:
-      properties:
-        id:
-          type: integer
-          title: Id
-        institution_id:
-          type: integer
-          title: Institution Id
-        allow_face_enrollment:
-          type: boolean
-          title: Allow Face Enrollment
-        allow_face_enrollment_update:
-          type: boolean
-          title: Allow Face Enrollment Update
-        allow_face_reenrollment:
-          type: boolean
-          title: Allow Face Reenrollment
-        require_admin_approval_for_enrollment:
-          type: boolean
-          title: Require Admin Approval For Enrollment
-        require_admin_approval_for_update:
-          type: boolean
-          title: Require Admin Approval For Update
-        updated_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Updated At
-      type: object
-      required:
-      - id
-      - institution_id
-      - allow_face_enrollment
-      - allow_face_enrollment_update
-      - allow_face_reenrollment
-      - require_admin_approval_for_enrollment
-      - require_admin_approval_for_update
-      - updated_at
-      title: BiometricPolicyOut
-    BiometricPolicyUpdate:
-      properties:
-        allow_face_enrollment:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Allow Face Enrollment
-        allow_face_enrollment_update:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Allow Face Enrollment Update
-        allow_face_reenrollment:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Allow Face Reenrollment
-        require_admin_approval_for_enrollment:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Require Admin Approval For Enrollment
-        require_admin_approval_for_update:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Require Admin Approval For Update
-      type: object
-      title: BiometricPolicyUpdate
     BlockDutyAssignmentItem:
       properties:
         duty_id:
@@ -17682,6 +17131,11 @@ components:
           - type: integer
           - type: 'null'
           title: Default Room Id
+        incharge_teacher_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Incharge Teacher Id
       type: object
       required:
       - name
@@ -17832,6 +17286,11 @@ components:
           - type: integer
           - type: 'null'
           title: Default Room Id
+        incharge_teacher_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Incharge Teacher Id
         default_room_number:
           anyOf:
           - type: string
@@ -17842,6 +17301,11 @@ components:
           - type: string
           - type: 'null'
           title: Default Room Type
+        incharge_teacher_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Incharge Teacher Name
         created_at:
           type: string
           format: date-time
@@ -18235,6 +17699,11 @@ components:
           - type: integer
           - type: 'null'
           title: Default Room Id
+        incharge_teacher_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Incharge Teacher Id
       type: object
       title: ClassUpdate
     ClearRosterOut:
@@ -19941,19 +19410,12 @@ components:
       type: string
       enum:
       - ATTENDANCE
-      - GEOFENCING
-      - FACE_DETECTION
-      - FACE_ENROLLMENT
-      - FACE_UPDATE
-      - BIOMETRIC_ATTENDANCE
-      - LIVENESS
       - OFFLINE_SYNC
       - SUPERVISOR_DASHBOARD
       - REPORTS
       - ADVANCED_ANALYTICS
       - API_ACCESS
       - MULTI_CAMPUS
-      - ADVANCED_GEOFENCING
       title: FeatureKey
     FeatureStatus:
       type: string
@@ -20029,276 +19491,6 @@ components:
       - today_periods
       - week_workload
       title: FreeTeacherOut
-    GeofenceActiveOut:
-      properties:
-        id:
-          type: integer
-          title: Id
-        name:
-          type: string
-          title: Name
-        type:
-          type: string
-          title: Type
-        center_latitude:
-          type: number
-          title: Center Latitude
-        center_longitude:
-          type: number
-          title: Center Longitude
-        radius_meters:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Radius Meters
-        geometry:
-          additionalProperties: true
-          type: object
-          title: Geometry
-        polygon_vertices:
-          anyOf:
-          - items:
-              items:
-                type: number
-              type: array
-            type: array
-          - type: 'null'
-          title: Polygon Vertices
-        tolerance_meters:
-          type: number
-          title: Tolerance Meters
-        is_active:
-          type: boolean
-          title: Is Active
-      type: object
-      required:
-      - id
-      - name
-      - type
-      - center_latitude
-      - center_longitude
-      - geometry
-      - tolerance_meters
-      - is_active
-      title: GeofenceActiveOut
-      description: Optimized payload for staff mobile location verification.
-    GeofenceCreate:
-      properties:
-        name:
-          type: string
-          maxLength: 100
-          minLength: 2
-          title: Name
-        description:
-          anyOf:
-          - type: string
-            maxLength: 255
-          - type: 'null'
-          title: Description
-        type:
-          type: string
-          pattern: ^(circle|polygon)$
-          title: Type
-          default: circle
-        tolerance_meters:
-          type: number
-          maximum: 100.0
-          minimum: 0.0
-          title: Tolerance Meters
-          default: 15.0
-        center_latitude:
-          anyOf:
-          - type: number
-            maximum: 90.0
-            minimum: -90.0
-          - type: 'null'
-          title: Center Latitude
-        center_longitude:
-          anyOf:
-          - type: number
-            maximum: 180.0
-            minimum: -180.0
-          - type: 'null'
-          title: Center Longitude
-        radius_meters:
-          anyOf:
-          - type: number
-            maximum: 10000.0
-            minimum: 5.0
-          - type: 'null'
-          title: Radius Meters
-          default: 150.0
-        polygon_vertices:
-          anyOf:
-          - {}
-          - type: 'null'
-          title: Polygon Vertices
-      type: object
-      required:
-      - name
-      title: GeofenceCreate
-    GeofenceOut:
-      properties:
-        id:
-          type: integer
-          title: Id
-        name:
-          type: string
-          title: Name
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
-        type:
-          type: string
-          title: Type
-        center_latitude:
-          type: number
-          title: Center Latitude
-        center_longitude:
-          type: number
-          title: Center Longitude
-        radius_meters:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Radius Meters
-        geometry:
-          additionalProperties: true
-          type: object
-          title: Geometry
-        polygon_vertices:
-          anyOf:
-          - items:
-              items:
-                type: number
-              type: array
-            type: array
-          - type: 'null'
-          title: Polygon Vertices
-        tolerance_meters:
-          type: number
-          title: Tolerance Meters
-        area_sq_meters:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Area Sq Meters
-        perimeter_meters:
-          anyOf:
-          - type: number
-          - type: 'null'
-          title: Perimeter Meters
-        is_active:
-          type: boolean
-          title: Is Active
-        created_by:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Created By
-        creator_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Creator Name
-        updated_by:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Updated By
-        updater_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Updater Name
-        created_at:
-          type: string
-          format: date-time
-          title: Created At
-        updated_at:
-          type: string
-          format: date-time
-          title: Updated At
-      type: object
-      required:
-      - id
-      - name
-      - description
-      - type
-      - center_latitude
-      - center_longitude
-      - geometry
-      - tolerance_meters
-      - area_sq_meters
-      - perimeter_meters
-      - is_active
-      - created_by
-      - updated_by
-      - created_at
-      - updated_at
-      title: GeofenceOut
-    GeofenceUpdate:
-      properties:
-        name:
-          anyOf:
-          - type: string
-            maxLength: 100
-            minLength: 2
-          - type: 'null'
-          title: Name
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
-        type:
-          anyOf:
-          - type: string
-            pattern: ^(circle|polygon)$
-          - type: 'null'
-          title: Type
-        center_latitude:
-          anyOf:
-          - type: number
-            maximum: 90.0
-            minimum: -90.0
-          - type: 'null'
-          title: Center Latitude
-        center_longitude:
-          anyOf:
-          - type: number
-            maximum: 180.0
-            minimum: -180.0
-          - type: 'null'
-          title: Center Longitude
-        radius_meters:
-          anyOf:
-          - type: number
-            maximum: 10000.0
-            minimum: 5.0
-          - type: 'null'
-          title: Radius Meters
-        polygon_vertices:
-          anyOf:
-          - {}
-          - type: 'null'
-          title: Polygon Vertices
-        tolerance_meters:
-          anyOf:
-          - type: number
-            maximum: 100.0
-            minimum: 0.0
-          - type: 'null'
-          title: Tolerance Meters
-        is_active:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Is Active
-      type: object
-      title: GeofenceUpdate
     GovernanceDashboardOut:
       properties:
         total_institutions:
@@ -21241,6 +20433,66 @@ components:
       - existing_records_count
       - sample_results
       title: ImportValidateResponse
+    IncomingSubstitutionOut:
+      properties:
+        assignment_id:
+          type: integer
+          title: Assignment Id
+        leave_request_id:
+          type: integer
+          title: Leave Request Id
+        date:
+          type: string
+          format: date
+          title: Date
+        day_order:
+          type: integer
+          title: Day Order
+        period_number:
+          type: integer
+          title: Period Number
+        class_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Class Name
+        subject_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subject Name
+        reason:
+          type: string
+          title: Reason
+        original_teacher:
+          $ref: '#/components/schemas/UserOut'
+        is_locked:
+          type: boolean
+          title: Is Locked
+        is_expired:
+          type: boolean
+          title: Is Expired
+        response_status:
+          type: string
+          title: Response Status
+        assigned_at:
+          type: string
+          format: date-time
+          title: Assigned At
+      type: object
+      required:
+      - assignment_id
+      - leave_request_id
+      - date
+      - day_order
+      - period_number
+      - reason
+      - original_teacher
+      - is_locked
+      - is_expired
+      - response_status
+      - assigned_at
+      title: IncomingSubstitutionOut
     InstitutionCreate:
       properties:
         name:
@@ -22097,70 +21349,6 @@ components:
       required:
       - date
       title: LiveAbsenteesOverviewOut
-    LocationTestRequest:
-      properties:
-        latitude:
-          type: number
-          maximum: 90.0
-          minimum: -90.0
-          title: Latitude
-        longitude:
-          type: number
-          maximum: 180.0
-          minimum: -180.0
-          title: Longitude
-        accuracy_meters:
-          anyOf:
-          - type: number
-            maximum: 1000.0
-            minimum: 0.0
-          - type: 'null'
-          title: Accuracy Meters
-          default: 5.0
-      type: object
-      required:
-      - latitude
-      - longitude
-      title: LocationTestRequest
-    LocationTestResponse:
-      properties:
-        is_inside:
-          type: boolean
-          title: Is Inside
-        status:
-          type: string
-          title: Status
-        message:
-          type: string
-          title: Message
-        nearest_geofence_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Nearest Geofence Name
-        nearest_geofence_type:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Nearest Geofence Type
-        distance_to_boundary_meters:
-          type: number
-          title: Distance To Boundary Meters
-        distance_to_center_meters:
-          type: number
-          title: Distance To Center Meters
-        accuracy_meters:
-          type: number
-          title: Accuracy Meters
-      type: object
-      required:
-      - is_inside
-      - status
-      - message
-      - distance_to_boundary_meters
-      - distance_to_center_meters
-      - accuracy_meters
-      title: LocationTestResponse
     LockAssignmentRequest:
       properties:
         locked:
@@ -22738,6 +21926,50 @@ components:
       - onboarding_completed
       - user
       title: OnboardingStatusResponse
+    OpaEvaluateRequest:
+      properties:
+        package:
+          type: string
+          title: Package
+          description: OPA Rego package, e.g. governence.erp.roles or erp.exam
+        rule:
+          type: string
+          title: Rule
+          description: Rego rule name, e.g. allow_switch_role or allow_hall_ticket_download
+        institution_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Institution Id
+        action:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Action
+        resource:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Resource
+        student:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Student
+        moderation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Moderation
+      type: object
+      required:
+      - package
+      - rule
+      title: OpaEvaluateRequest
     OperationalStaffCreate:
       properties:
         employee_code:
@@ -24093,6 +23325,15 @@ components:
 
         tier (EXCELLENT, GOOD, FAIR, LOW), structured metrics, and explainability
         reasons.'
+    RefreshTokenRequest:
+      properties:
+        refresh_token:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Refresh Token
+      type: object
+      title: RefreshTokenRequest
     ResetRuleRequest:
       properties:
         reason:
@@ -24299,6 +23540,12 @@ components:
       - lab_staff
       - non_teaching_staff
       - governance
+      - student
+      - parent
+      - controller_of_exams
+      - finance_officer
+      - hod
+      - dean
       title: Role
     RollValidationPreviewOut:
       properties:
@@ -26347,6 +25594,27 @@ components:
           title: Only My Classes
       type: object
       title: SubstitutionPreferenceUpdate
+    SwitchRoleRequest:
+      properties:
+        target_role:
+          type: string
+          title: Target Role
+        department_id:
+          anyOf:
+          - type: integer
+          - type: string
+          - type: 'null'
+          title: Department Id
+        context_department_id:
+          anyOf:
+          - type: integer
+          - type: string
+          - type: 'null'
+          title: Context Department Id
+      type: object
+      required:
+      - target_role
+      title: SwitchRoleRequest
     SyncOperationResult:
       properties:
         operation_id:
@@ -26444,17 +25712,6 @@ components:
     SystemAuditAction:
       type: string
       enum:
-      - SYSTEM_GEOFENCE_CREATED
-      - SYSTEM_GEOFENCE_UPDATED
-      - SYSTEM_GEOFENCE_DELETED
-      - SYSTEM_GEOFENCE_ENABLED
-      - SYSTEM_GEOFENCE_DISABLED
-      - FACE_ENROLLMENT_ENABLED
-      - FACE_ENROLLMENT_DISABLED
-      - FACE_UPDATE_ENABLED
-      - FACE_UPDATE_DISABLED
-      - FACE_REENROLLMENT_ENABLED
-      - FACE_REENROLLMENT_DISABLED
       - FEATURE_ENABLED
       - FEATURE_DISABLED
       - FEATURE_LOCKED
@@ -27489,6 +26746,38 @@ components:
           default: bearer
         user:
           $ref: '#/components/schemas/UserOut'
+        active_role:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Active Role
+        roles:
+          items:
+            type: string
+          type: array
+          title: Roles
+          default: []
+        permissions:
+          items:
+            type: string
+          type: array
+          title: Permissions
+          default: []
+        tenant_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Tenant Id
+        department_id:
+          anyOf:
+          - type: integer
+          - type: string
+          - type: 'null'
+          title: Department Id
+        expires_in:
+          type: integer
+          title: Expires In
+          default: 900
       type: object
       required:
       - access_token
@@ -27623,16 +26912,6 @@ components:
         is_active:
           type: boolean
           title: Is Active
-        has_face_enrolled:
-          type: boolean
-          title: Has Face Enrolled
-          default: false
-        face_enrolled_at:
-          anyOf:
-          - type: string
-            format: date-time
-          - type: 'null'
-          title: Face Enrolled At
         created_at:
           type: string
           format: date-time
