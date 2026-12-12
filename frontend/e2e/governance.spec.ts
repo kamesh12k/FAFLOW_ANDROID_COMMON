@@ -5,9 +5,9 @@
  * Run: npx playwright test --config=playwright.config.ts e2e/governance.spec.ts
  */
 import { test, expect } from '@playwright/test';
+import { mockSession } from './pages/mockSession';
 
 test.describe('Governance Control Plane Dashboard', () => {
-const GOVERNANCE_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIyIiwicm9sZSI6ImdvdmVybmFuY2UiLCJleHAiOjE4MjIyMTU3NTB9.7o6SdN78Rrw24NEjrpzvCMOp2twsZicsaCKx54imvZs';
 const GOVERNANCE_USER = {
   id: 2,
   username: 'governence@26022006',
@@ -19,11 +19,8 @@ const GOVERNANCE_USER = {
 };
 
   test.beforeEach(async ({ page }) => {
-    // Seed authenticated governance admin session with real JWT
-    await page.addInitScript(({ token, user }) => {
-      localStorage.setItem('credits_token', token);
-      localStorage.setItem('credits_user', JSON.stringify(user));
-    }, { token: GOVERNANCE_TOKEN, user: GOVERNANCE_USER });
+
+    await mockSession(page, GOVERNANCE_USER);
 
     // Public settings
     await page.route('**/settings/public', (route) =>

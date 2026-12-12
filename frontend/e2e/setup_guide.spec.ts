@@ -1,27 +1,19 @@
 import { test, expect } from '@playwright/test';
+import { mockSession } from './pages/mockSession';
 
 test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
   test.beforeEach(async ({ page }) => {
-    // Generate valid JWT token for CSHOD (id=6) and set in localStorage
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'credits_token',
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2Iiwicm9sZSI6ImFkbWluIiwiZXhwIjoxODA2MjI2MTU2fQ.y7KJNWFtTxEEXMxZ7Kb14InFYITPggYH-5iTzOe2Mxo'
-      );
-      localStorage.setItem(
-        'credits_user',
-        JSON.stringify({
-          id: 6,
-          username: 'CSHOD',
-          name: 'CS Department Head',
-          role: 'admin',
-          admin_level: 'super_admin',
-          department_id: 1,
-          must_change_credentials: false,
-          policy_version_accepted: '1.0',
-          onboarding_completed: true,
-        })
-      );
+
+    await mockSession(page, {
+      id: 6,
+      username: 'CSHOD',
+      name: 'CS Department Head',
+      role: 'admin',
+      admin_level: 'super_admin',
+      department_id: 1,
+      must_change_credentials: false,
+      policy_version_accepted: '1.0',
+      onboarding_completed: true,
     });
 
     // Public settings & common background endpoints
@@ -48,8 +40,8 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          total_steps: 10,
-          completed_steps: 10,
+          total_steps: 9,
+          completed_steps: 9,
           progress_percent: 100,
           steps: [
             {
@@ -284,7 +276,7 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
     );
   });
 
-  test('renders roadmap with all 10 step action buttons with full text and no leaked querySelector strings', async ({ page }) => {
+  test('renders roadmap with all nine step action buttons with full text and no leaked querySelector strings', async ({ page }) => {
     await page.goto('/admin/setup');
     await expect(page.locator('h1')).toContainText('Admin Setup Guide', { timeout: 10000 });
 
@@ -296,7 +288,7 @@ test.describe('Admin Setup Guide & Readiness (/admin/setup)', () => {
     expect(mainText).not.toContain('document.querySelector');
     expect(mainText).not.toContain('querySelector(');
 
-    // Verify all 10 step action buttons render with expected descriptive text
+    // Verify all nine step action buttons render with expected descriptive text
     const expectedActionTexts = [
       'Manage Departments',
       'Configure Academic Calendar',

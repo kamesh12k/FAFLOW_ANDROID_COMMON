@@ -1,22 +1,17 @@
 import { test, expect } from '@playwright/test';
+import { mockSession } from './pages/mockSession';
 
 test.describe('Phase 2 Bug 2 Verification — /admin/timetable', () => {
   test.beforeEach(async ({ page }) => {
     // Authenticate as Super Admin (CSHOD)
-    await page.addInitScript(() => {
-      localStorage.setItem('credits_token', 'mock-admin-token');
-      localStorage.setItem(
-        'credits_user',
-        JSON.stringify({
-          id: 6,
-          username: 'CSHOD',
-          name: 'CS Department Head',
-          role: 'admin',
-          admin_level: 'super_admin',
-          department_id: 1,
-          must_change_credentials: false,
-        })
-      );
+    await mockSession(page, {
+      id: 6,
+      username: 'CSHOD',
+      name: 'CS Department Head',
+      role: 'admin',
+      admin_level: 'super_admin',
+      department_id: 1,
+      must_change_credentials: false,
     });
 
     // Public settings

@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { mockSession } from './pages/mockSession';
 
-// Real JWT token signed with actual app SECRET_KEY
-const ADMIN_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2Iiwicm9sZSI6ImFkbWluIiwiZXhwIjoxODIyMjE0MDQyfQ.2RD3UTbW6KGOIMyLZMNB0ywi1Ln6uSCHberk5-4sBOo';
 const ADMIN_USER = {
   id: 6,
   username: 'CSHOD',
@@ -45,11 +44,7 @@ test.describe('Phase 5 Bug 7 Verification — Notification Clear All Persistence
       },
     ];
 
-    // Authenticate as Admin with real JWT
-    await page.addInitScript(({ token, user }) => {
-      localStorage.setItem('credits_token', token);
-      localStorage.setItem('credits_user', JSON.stringify(user));
-    }, { token: ADMIN_TOKEN, user: ADMIN_USER });
+    await mockSession(page, ADMIN_USER);
 
     // Public settings
     await page.route('**/settings/public', (route) =>
