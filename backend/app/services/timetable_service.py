@@ -132,8 +132,8 @@ def update_slot(
 
     target_teacher_id = data.teacher_id if data.teacher_id is not None else slot.teacher_id
     target_class_id = data.class_id if data.class_id is not None else slot.class_id
-    target_subject_id = data.subject_id if data.subject_id is not None else slot.subject_id
-    target_room_id = data.room_id if data.room_id is not None else slot.room_id
+    target_subject_id = data.subject_id if "subject_id" in data.model_fields_set else slot.subject_id
+    target_room_id = data.room_id if "room_id" in data.model_fields_set else slot.room_id
     target_day = data.day_order if data.day_order is not None else slot.day_order
     target_period = data.period_number if data.period_number is not None else slot.period_number
 

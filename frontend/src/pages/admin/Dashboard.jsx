@@ -7,12 +7,12 @@ import { Spinner, DayTypeBadge, Card, StatCard, Table, Timeline, Button } from '
 import { UsersIcon, DocIcon, CalIcon, SwapIcon, PlusIcon, SettingsIcon, RefreshIcon, DatabaseIcon, DoorIcon, BookIcon } from '../../components/icons'
 
 const AVATAR_PALETTE = [
-  { bg: 'bg-violet-100', text: 'text-violet-700' },
-  { bg: 'bg-sky-100', text: 'text-sky-700' },
+  { bg: 'bg-stone-100', text: 'text-stone-700' },
+  { bg: 'bg-stone-100', text: 'text-stone-700' },
   { bg: 'bg-amber-100', text: 'text-amber-700' },
   { bg: 'bg-rose-100', text: 'text-rose-700' },
   { bg: 'bg-emerald-100', text: 'text-emerald-700' },
-  { bg: 'bg-indigo-100', text: 'text-indigo-700' },
+  { bg: 'bg-stone-100', text: 'text-stone-700' },
 ]
 
 function hashStr(str) {
@@ -187,80 +187,81 @@ export default function AdminDashboard() {
       <div className="space-y-8 max-w-5xl mx-auto pb-10">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">System Admin Console</h1>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">
+            <h1 className="text-3xl lg:text-4xl font-semibold text-stone-900 tracking-tight">System Admin Console</h1>
+            <p className="text-xs font-semibold text-stone-500 uppercase tracking-wider mt-1">
               Global Platform Controls • Live Server Operations
-              {lastUpdated && <span className="text-slate-400 font-normal"> · Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+              {lastUpdated && <span className="text-stone-400 font-normal"> · Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
             </p>
           </div>
           <button
+            aria-label="Refresh dashboard"
             onClick={() => load(true)}
             disabled={refreshing}
-            className="inline-flex items-center justify-center p-2.5 border border-slate-200 rounded-xl text-slate-500 bg-white hover:bg-slate-50 hover:text-slate-800 transition shadow-sm active:scale-95 disabled:opacity-50 shrink-0"
+            className="inline-flex items-center justify-center p-2.5 border border-stone-200 rounded-xl text-stone-500 bg-white hover:bg-stone-50 hover:text-stone-800 transition shadow-sm disabled:opacity-50 shrink-0"
           >
             <RefreshIcon className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
-        </div>
-
-        {/* Global System Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard label="Total Departments" value={departments.length} sub="Active departments" accent="indigo" />
-          <StatCard label="Today's Coverage Rate" value={systemAnalytics ? `${systemAnalytics.overall_coverage_rate}%` : '0%'} sub={`${systemAnalytics?.covered_periods_today !== undefined ? systemAnalytics.covered_periods_today : (systemAnalytics?.covered_leaves_today || 0)}/${systemAnalytics?.leave_periods_today !== undefined ? systemAnalytics.leave_periods_today : (systemAnalytics?.active_leaves_today || 0)} periods covered`} accent="green" />
-          <StatCard label="Recent Credits Activity" value={systemAnalytics?.recent_transactions_count || 0} sub="Transactions (last 30 days)" accent="blue" />
-          <StatCard label="Auto Assignment Rate" value={systemAnalytics ? `${systemAnalytics.auto_assigned_percentage}%` : '0%'} sub="System auto-subbed percentage" accent="yellow" />
         </div>
 
         {/* Quick Management Shortcuts */}
         <div>
           <h2 className="section-label mb-3">Platform Setup</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Link to="/admin/classes" className="card p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200">
-              <span className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <Link to="/admin/classes" className="card p-4 flex items-center gap-3 hover:shadow-card-hover transition-all duration-200">
+              <span className="w-9 h-9 rounded-xl bg-stone-50 text-stone-600 flex items-center justify-center shrink-0">
                 <UsersIcon className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">Classes</p>
-                <p className="text-[10px] text-slate-400 font-medium">Single & bulk range</p>
+                <p className="text-xs font-bold text-stone-800 truncate">Classes</p>
+                <p className="text-[10px] text-stone-400 font-medium">Single & bulk range</p>
               </div>
             </Link>
-            <Link to="/admin/rooms" className="card p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200">
-              <span className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <Link to="/admin/rooms" className="card p-4 flex items-center gap-3 hover:shadow-card-hover transition-all duration-200">
+              <span className="w-9 h-9 rounded-xl bg-stone-50 text-stone-600 flex items-center justify-center shrink-0">
                 <DocIcon className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">Rooms & Labs</p>
-                <p className="text-[10px] text-slate-400 font-medium">Single & bulk range</p>
+                <p className="text-xs font-bold text-stone-800 truncate">Rooms & Labs</p>
+                <p className="text-[10px] text-stone-400 font-medium">Single & bulk range</p>
               </div>
             </Link>
-            <Link to="/admin/departments" className="card p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200">
-              <span className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <Link to="/admin/departments" className="card p-4 flex items-center gap-3 hover:shadow-card-hover transition-all duration-200">
+              <span className="w-9 h-9 rounded-xl bg-stone-50 text-stone-600 flex items-center justify-center shrink-0">
                 <CalIcon className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">Departments</p>
-                <p className="text-[10px] text-slate-400 font-medium">Depts & HOD accounts</p>
+                <p className="text-xs font-bold text-stone-800 truncate">Departments</p>
+                <p className="text-[10px] text-stone-400 font-medium">Depts & HOD accounts</p>
               </div>
             </Link>
-            <Link to="/admin/subjects" className="card p-4 flex items-center gap-3 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200">
+            <Link to="/admin/subjects" className="card p-4 flex items-center gap-3 hover:shadow-card-hover transition-all duration-200">
               <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                 <DocIcon className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">Subjects</p>
-                <p className="text-[10px] text-slate-400 font-medium">Course catalog</p>
+                <p className="text-xs font-bold text-stone-800 truncate">Subjects</p>
+                <p className="text-[10px] text-stone-400 font-medium">Course catalog</p>
               </div>
             </Link>
           </div>
         </div>
 
+        {/* Global System Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <StatCard dashboard label="Total Departments" value={departments.length} sub="Active departments" accent="indigo" />
+          <StatCard dashboard label="Today's Coverage Rate" value={systemAnalytics ? `${systemAnalytics.overall_coverage_rate}%` : '0%'} sub={`${systemAnalytics?.covered_periods_today !== undefined ? systemAnalytics.covered_periods_today : (systemAnalytics?.covered_leaves_today || 0)}/${systemAnalytics?.leave_periods_today !== undefined ? systemAnalytics.leave_periods_today : (systemAnalytics?.active_leaves_today || 0)} periods covered`} accent="green" />
+          <StatCard dashboard label="Recent Credits Activity" value={systemAnalytics?.recent_transactions_count || 0} sub="Transactions (last 30 days)" accent="blue" />
+          <StatCard dashboard label="Auto Assignment Rate" value={systemAnalytics ? `${systemAnalytics.auto_assigned_percentage}%` : '0%'} sub="System auto-subbed percentage" accent="yellow" />
+        </div>
+
         {/* Live Departments Overview Table */}
         <Card title="Live Departments Overview">
           {systemAnalytics?.department_summaries?.length === 0 ? (
-            <p className="text-xs text-slate-400 font-medium py-8 text-center">No department summaries available.</p>
+            <p className="text-xs text-stone-400 font-medium py-8 text-center">No department summaries available.</p>
           ) : (
             <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
               <table className="w-full text-xs text-left" style={{ minWidth: '540px' }}>
-                <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider">
+                <thead className="bg-stone-50 border-b border-stone-100 text-stone-500 font-bold uppercase tracking-wider">
                   <tr>
                     <th className="px-5 py-3.5">Department</th>
                     <th className="px-5 py-3.5">Operations Mode</th>
@@ -269,21 +270,21 @@ export default function AdminDashboard() {
                     <th className="px-5 py-3.5">Coverage Rate</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-stone-100">
                   {systemAnalytics?.department_summaries?.map(dept => {
                     const leaves = dept.active_leaves_count
                     const covered = dept.covered_leaves_count
                     const rate = leaves > 0 ? Math.round((covered / leaves) * 100) : 100
                     return (
-                      <tr key={dept.department_id} className="hover:bg-slate-50/50">
-                        <td className="px-5 py-4 font-bold text-slate-800">
+                      <tr key={dept.department_id} className="hover:bg-stone-50/50">
+                        <td className="px-5 py-4 font-bold text-stone-800">
                           {dept.department_name}
-                          <span className="block text-[10px] font-mono font-normal text-slate-400 mt-0.5">{dept.department_code || '—'}</span>
+                          <span className="block text-[10px] font-mono font-normal text-stone-400 mt-0.5">{dept.department_code || '—'}</span>
                         </td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold capitalize ${
-                            dept.mode === 'autonomous' ? 'bg-indigo-50 text-indigo-700' :
-                            dept.mode === 'assisted' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700'
+                            dept.mode === 'autonomous' ? 'bg-stone-50 text-stone-700' :
+                            dept.mode === 'assisted' ? 'bg-stone-50 text-stone-700' : 'bg-stone-100 text-stone-700'
                           }`}>
                             {dept.mode}
                           </span>
@@ -295,12 +296,12 @@ export default function AdminDashboard() {
                             {dept.teacher_self_management_enabled ? 'Enabled' : 'Disabled'}
                           </span>
                         </td>
-                        <td className="px-5 py-4 font-semibold text-slate-600">
+                        <td className="px-5 py-4 font-semibold text-stone-600">
                           {leaves > 0 ? (
                             dept.teachers_on_leave_today_count !== undefined ? (
                               <div>
                                 <span>{dept.teachers_on_leave_today_count} teacher{dept.teachers_on_leave_today_count === 1 ? '' : 's'}</span>
-                                <span className="block text-[10px] text-slate-400 mt-0.5">{leaves} period{leaves === 1 ? '' : 's'} ({covered} covered)</span>
+                                <span className="block text-[10px] text-stone-400 mt-0.5">{leaves} period{leaves === 1 ? '' : 's'} ({covered} covered)</span>
                               </div>
                             ) : (
                               `${leaves} leaves (${covered} covered)`
@@ -309,10 +310,10 @@ export default function AdminDashboard() {
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2">
-                            <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                            <div className="w-16 bg-stone-100 rounded-full h-1.5 overflow-hidden">
                               <div className={`h-full rounded-full ${rate === 100 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${rate}%` }} />
                             </div>
-                            <span className="font-bold text-slate-700">{rate}%</span>
+                            <span className="font-bold text-stone-700">{rate}%</span>
                           </div>
                         </td>
                       </tr>
@@ -329,7 +330,7 @@ export default function AdminDashboard() {
           <div className="lg:col-span-2">
             <Card title="System Activity Log">
               {timelineItems.length === 0 ? (
-                <p className="text-xs text-slate-400 font-medium py-8 text-center">No system logs available yet.</p>
+                <p className="text-xs text-stone-400 font-medium py-8 text-center">No system logs available yet.</p>
               ) : (
                 <Timeline items={timelineItems} />
               )}
@@ -340,25 +341,25 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <Card title="Quick Actions">
               <div className="space-y-1.5">
-                <Link to="/admin/classes" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors font-bold text-xs text-slate-700">
-                  <span className="flex items-center gap-2"><UsersIcon className="w-4 h-4 text-indigo-500" />Manage Classes</span>
-                  <span className="text-indigo-600 font-extrabold">+</span>
+                <Link to="/admin/classes" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-stone-100 hover:bg-stone-50 transition-colors font-bold text-xs text-stone-700">
+                  <span className="flex items-center gap-2"><UsersIcon className="w-4 h-4 text-stone-500" />Manage Classes</span>
+                  <span className="text-stone-600 font-semibold">+</span>
                 </Link>
-                <Link to="/admin/rooms" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors font-bold text-xs text-slate-700">
-                  <span className="flex items-center gap-2"><DocIcon className="w-4 h-4 text-purple-500" />Manage Rooms</span>
-                  <span className="text-indigo-600 font-extrabold">+</span>
+                <Link to="/admin/rooms" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-stone-100 hover:bg-stone-50 transition-colors font-bold text-xs text-stone-700">
+                  <span className="flex items-center gap-2"><DocIcon className="w-4 h-4 text-stone-500" />Manage Rooms</span>
+                  <span className="text-stone-600 font-semibold">+</span>
                 </Link>
-                <Link to="/admin/departments" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors font-bold text-xs text-slate-700">
-                  <span className="flex items-center gap-2"><CalIcon className="w-4 h-4 text-blue-500" />Manage Departments</span>
+                <Link to="/admin/departments" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-stone-100 hover:bg-stone-50 transition-colors font-bold text-xs text-stone-700">
+                  <span className="flex items-center gap-2"><CalIcon className="w-4 h-4 text-stone-500" />Manage Departments</span>
                   <span>→</span>
                 </Link>
-                <Link to="/admin/settings" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors font-bold text-xs text-slate-700">
-                  <span className="flex items-center gap-2"><SettingsIcon className="w-4 h-4 text-slate-500" />System Configuration</span>
+                <Link to="/admin/settings" className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-stone-100 hover:bg-stone-50 transition-colors font-bold text-xs text-stone-700">
+                  <span className="flex items-center gap-2"><SettingsIcon className="w-4 h-4 text-stone-500" />System Configuration</span>
                   <span>→</span>
                 </Link>
-                <div className="pt-3 border-t border-slate-100 mt-2">
+                <div className="pt-3 border-t border-stone-100 mt-2">
                   <p className="section-label mb-2.5">Quick Setup</p>
-                  <Link to="/admin/setup" className="block text-center px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-all">
+                  <Link to="/admin/setup" className="block text-center px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold transition-all">
                     Setup Guide
                   </Link>
                 </div>
@@ -377,18 +378,19 @@ export default function AdminDashboard() {
     <div className="space-y-8 max-w-5xl mx-auto pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-3xl lg:text-4xl font-semibold text-stone-900 tracking-tight">
             {getGreeting()}{firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">
+          <p className="text-xs font-semibold text-stone-500 uppercase tracking-wider mt-1">
             {formattedToday} · {user?.department || 'Department'} Overview
-            {lastUpdated && <span className="text-slate-400 font-normal"> · Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+            {lastUpdated && <span className="text-stone-400 font-normal"> · Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
           </p>
         </div>
         <button
-          onClick={() => load(true)}
+          aria-label="Refresh dashboard"
+            onClick={() => load(true)}
           disabled={refreshing}
-          className="inline-flex items-center justify-center p-2.5 border border-slate-200 rounded-xl text-slate-500 bg-white hover:bg-slate-50 hover:text-slate-800 transition shadow-sm active:scale-95 disabled:opacity-50 shrink-0"
+          className="inline-flex items-center justify-center p-2.5 border border-stone-200 rounded-xl text-stone-500 bg-white hover:bg-stone-50 hover:text-stone-800 transition shadow-sm disabled:opacity-50 shrink-0"
         >
           <RefreshIcon className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
@@ -401,7 +403,7 @@ export default function AdminDashboard() {
             <Link
               key={item.key}
               to={item.to}
-              className={`rounded-2xl border p-5 flex items-center justify-between gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 bg-white ${
+              className={`rounded-2xl border p-5 flex items-center justify-between gap-4 hover:shadow-md transition-all duration-200 bg-white ${
                 item.tone === 'amber' ? 'border-amber-200/60' : 'border-yellow-250/60'
               }`}
             >
@@ -411,9 +413,9 @@ export default function AdminDashboard() {
                 }`}>
                   <item.icon className="w-5 h-5" />
                 </span>
-                <p className="text-xs font-bold text-slate-700 truncate">{item.text}</p>
+                <p className="text-xs font-bold text-stone-700 truncate">{item.text}</p>
               </div>
-              <span className="text-[11px] font-bold text-primary-600 bg-primary-50 px-3 py-1.5 rounded-lg shrink-0 hover:bg-primary-100 transition-colors">{item.cta} →</span>
+              <span className="text-[11px] font-bold text-stone-600 bg-stone-50 px-3 py-1.5 rounded-lg shrink-0 hover:bg-stone-100 transition-colors">{item.cta} →</span>
             </Link>
           ))}
         </div>
@@ -421,7 +423,7 @@ export default function AdminDashboard() {
 
       {/* Working day status banner */}
       {summary?.blocks_operations ? (
-        <div className="rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50/60 to-orange-50/30 p-6">
+        <div className="rounded-2xl border border-amber-100 bg-amber-50 p-6">
           <div className="flex items-center gap-4">
             <DayTypeBadge dayType={summary.day_type} />
             <div>
@@ -433,14 +435,14 @@ export default function AdminDashboard() {
           </div>
         </div>
       ) : (
-        <div className="rounded-2xl border border-emerald-100 bg-gradient-to-r from-emerald-50/60 via-teal-50/20 to-white p-6 flex items-center justify-between flex-wrap gap-4 shadow-[0_1px_2px_rgba(0,0,0,0.01)]">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-6 flex items-center justify-between flex-wrap gap-4 shadow-[0_1px_2px_rgba(0,0,0,0.01)]">
           <div className="flex items-center gap-4">
-            <span className="w-14 h-14 rounded-2xl bg-primary-600 text-white flex items-center justify-center font-extrabold text-lg shadow-md shrink-0">
+            <span className="w-14 h-14 rounded-2xl bg-stone-600 text-white flex items-center justify-center font-semibold text-lg shadow-md shrink-0">
               DO {summary?.day_order}
             </span>
             <div>
-              <p className="text-sm font-extrabold text-slate-800">Working Calendar Day</p>
-              <p className="text-xs text-slate-500 mt-1 font-semibold">
+              <p className="text-sm font-semibold text-stone-800">Working Calendar Day</p>
+              <p className="text-xs text-stone-500 mt-1 font-semibold">
                 Day Order {summary?.day_order} · {groupedOnLeave.length} Faculty on Leave
                 {teachersOnLeave.length > 0 && (
                   <span className={needingSub.length > 0 ? 'text-amber-600 font-bold' : 'text-emerald-600 font-bold'}>
@@ -450,57 +452,57 @@ export default function AdminDashboard() {
               </p>
             </div>
           </div>
-          <Link to="/admin/leaves" className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-250/20 transition-all active:scale-[0.98]">Review Leaves</Link>
+          <Link to="/admin/leaves" className="px-4 py-2 bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs rounded-xl border border-stone-300/20 transition-all active:scale-[0.98]">Review Leaves</Link>
         </div>
       )}
 
       {/* Quick controls grid */}
       <div className="grid grid-cols-3 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Link to="/admin/today-substitutions" className="rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
+        <Link to="/admin/today-substitutions" className="rounded-2xl border border-stone-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:shadow-md transition-all duration-200">
           <span className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center border ${
             needingSub.length > 0 ? 'bg-amber-50 text-amber-700 border-amber-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'
           }`}>
             <SwapIcon className="w-5 h-5 sm:w-6 sm:h-6" />
           </span>
           <div>
-            <span className="block text-lg sm:text-xl font-extrabold text-slate-800 leading-none">{needingSub.length > 0 ? needingSub.length : '✓'}</span>
-            <span className="block text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">{needingSub.length > 0 ? 'Needs Sub' : 'Covered'}</span>
+            <span className="block text-lg sm:text-xl font-semibold text-stone-800 leading-none">{needingSub.length > 0 ? needingSub.length : '✓'}</span>
+            <span className="block text-[9px] sm:text-[10px] text-stone-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">{needingSub.length > 0 ? 'Needs Sub' : 'Covered'}</span>
           </div>
         </Link>
-        <Link to="/admin/leaves" className="rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
+        <Link to="/admin/leaves" className="rounded-2xl border border-stone-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:shadow-md transition-all duration-200">
           <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-yellow-50 text-yellow-700 flex items-center justify-center border border-yellow-100">
             <DocIcon className="w-5 h-5 sm:w-6 sm:h-6" />
           </span>
           <div>
-            <span className="block text-lg sm:text-xl font-extrabold text-slate-800 leading-none">{summary?.pending_faculty_count ?? summary?.pending_leave_count ?? 0}</span>
-            <span className="block text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Pending</span>
+            <span className="block text-lg sm:text-xl font-semibold text-stone-800 leading-none">{summary?.pending_faculty_count ?? summary?.pending_leave_count ?? 0}</span>
+            <span className="block text-[9px] sm:text-[10px] text-stone-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Pending</span>
           </div>
         </Link>
-        <Link to="/admin/teachers" className="rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-100">
+        <Link to="/admin/teachers" className="rounded-2xl border border-stone-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:shadow-md transition-all duration-200">
+          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-stone-50 text-stone-700 flex items-center justify-center border border-stone-100">
             <UsersIcon className="w-5 h-5 sm:w-6 sm:h-6" />
           </span>
           <div>
-            <span className="block text-lg sm:text-xl font-extrabold text-slate-800 leading-none">{teacherCount || 0}</span>
-            <span className="block text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Faculty</span>
+            <span className="block text-lg sm:text-xl font-semibold text-stone-800 leading-none">{teacherCount || 0}</span>
+            <span className="block text-[9px] sm:text-[10px] text-stone-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Faculty</span>
           </div>
         </Link>
-        <Link to="/admin/academic-calendar" className="rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-indigo-50 text-indigo-750 flex items-center justify-center border border-indigo-100">
+        <Link to="/admin/academic-calendar" className="rounded-2xl border border-stone-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:shadow-md transition-all duration-200">
+          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-stone-50 text-stone-800 flex items-center justify-center border border-stone-100">
             <CalIcon className="w-5 h-5 sm:w-6 sm:h-6" />
           </span>
           <div>
-            <span className="block text-[10px] sm:text-[11px] font-bold text-slate-800 leading-none mt-1">Calendar</span>
-            <span className="block text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Schedule</span>
+            <span className="block text-[10px] sm:text-[11px] font-bold text-stone-800 leading-none mt-1">Calendar</span>
+            <span className="block text-[9px] sm:text-[10px] text-stone-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Schedule</span>
           </div>
         </Link>
-        <Link to="/admin/timetable" className="rounded-2xl border border-slate-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-100">
+        <Link to="/admin/timetable" className="rounded-2xl border border-stone-100 bg-white p-3 sm:p-5 flex flex-col items-center gap-2.5 sm:gap-3.5 text-center hover:shadow-md transition-all duration-200">
+          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-stone-50 text-stone-700 flex items-center justify-center border border-stone-100">
             <PlusIcon className="w-5 h-5 sm:w-6 sm:h-6" />
           </span>
           <div>
-            <span className="block text-[10px] sm:text-[11px] font-bold text-slate-800 leading-none mt-1">Timetable</span>
-            <span className="block text-[9px] sm:text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Add Slot</span>
+            <span className="block text-[10px] sm:text-[11px] font-bold text-stone-800 leading-none mt-1">Timetable</span>
+            <span className="block text-[9px] sm:text-[10px] text-stone-400 font-bold uppercase tracking-wider mt-1 sm:mt-1.5">Add Slot</span>
           </div>
         </Link>
       </div>
@@ -509,16 +511,16 @@ export default function AdminDashboard() {
       {!summary?.blocks_operations && (
         <Card title="Leave Directory (Today)">
           {teachersOnLeave.length === 0 ? (
-            <p className="py-8 text-xs font-semibold text-slate-450 text-center">Nobody is on approved leave today.</p>
+            <p className="py-8 text-xs font-semibold text-stone-500 text-center">Nobody is on approved leave today.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-stone-100">
               {sortedOnLeave.map((t) => (
-                <div key={t.teacher_id} className="flex items-center justify-between py-3.5 gap-4 hover:bg-slate-50/20 transition-colors">
+                <div key={t.teacher_id} className="flex items-center justify-between py-3.5 gap-4 hover:bg-stone-50/20 transition-colors">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <Avatar name={t.name} />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-800 truncate">{t.name}</p>
-                      <p className="text-[10px] text-slate-400 font-bold mt-0.5">
+                      <p className="text-xs font-bold text-stone-800 truncate">{t.name}</p>
+                      <p className="text-[10px] text-stone-400 font-bold mt-0.5">
                         {t.department || 'General'} · {t.periods.length === 1 ? `Period ${t.periods[0]}` : `Periods ${t.periods.join(', ')}`}
                       </p>
                     </div>
@@ -544,15 +546,15 @@ export default function AdminDashboard() {
       {nextHoliday && (
         <Link
           to="/admin/academic-calendar"
-          className="rounded-2xl bg-gradient-to-r from-blue-50/60 to-indigo-50/20 border border-blue-100 px-5 py-4 flex items-center justify-between gap-3 text-sm text-blue-800 hover:border-blue-200 transition-all duration-200 shadow-sm"
+          className="rounded-2xl bg-[#f8f6ef] border border-stone-100 px-5 py-4 flex items-center justify-between gap-3 text-sm text-stone-800 hover:border-stone-200 transition-all duration-200 shadow-sm"
         >
           <div className="flex items-center gap-3">
             <DayTypeBadge dayType={nextHoliday.day_type} small />
-            <span className="font-bold text-blue-950">
+            <span className="font-bold text-stone-950">
               {nextHoliday.label || nextHoliday.day_type.replace('_', ' ')} on {nextHoliday.date}
             </span>
           </div>
-          <span className="text-xs font-bold text-blue-600 shrink-0 bg-white px-2.5 py-1 rounded-lg shadow-sm border border-blue-100/30">
+          <span className="text-xs font-bold text-stone-600 shrink-0 bg-white px-2.5 py-1 rounded-lg shadow-sm border border-stone-100/30">
             {nextHoliday.days_away === 0 ? 'Today' : nextHoliday.days_away === 1 ? 'Tomorrow' : `In ${nextHoliday.days_away} days`}
           </span>
         </Link>

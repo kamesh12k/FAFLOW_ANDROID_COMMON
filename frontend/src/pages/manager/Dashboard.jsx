@@ -22,19 +22,16 @@ export default function ManagerDashboard() {
   return (
     <div className="space-y-6 pb-24 lg:pb-6">
       {/* Hero Card */}
-      <div className="card p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-850 to-indigo-950 text-white rounded-3xl shadow-sm relative overflow-hidden">
+      <div className="p-1 text-stone-900">
         <div className="relative z-10 space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm text-xs font-bold text-indigo-200">
+          <div className="inline-flex items-center gap-2 text-sm font-medium text-stone-600">
             <span>Operational Management</span>
             <span>&middot;</span>
             <span>{user?.department || 'Institution-wide Scope'}</span>
           </div>
-          <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white">
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-stone-900">
             Welcome back, {user?.name}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-xl">
-            Oversee facility laboratory technicians, assistants, and administrative non-teaching personnel.
-          </p>
         </div>
       </div>
 
@@ -50,56 +47,56 @@ export default function ManagerDashboard() {
         <>
           {/* Quick Stats Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="card p-4 sm:p-5 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-2">
+            <div className="card p-4 sm:p-5 border border-stone-200 bg-white rounded-2xl shadow-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Staff</span>
-                <span className="p-2 rounded-xl bg-primary-50 text-primary-600">
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-400">Total Staff</span>
+                <span className="p-2 rounded-xl bg-stone-50 text-stone-600">
                   <UsersIcon className="w-5 h-5" />
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">
+              <div className="text-2xl sm:text-3xl font-bold text-stone-900">
                 {stats?.total_staff ?? 0}
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">Managed operational personnel</p>
+              <p className="text-[11px] font-semibold text-stone-500">Managed operational personnel</p>
             </div>
 
-            <div className="card p-4 sm:p-5 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-2">
+            <div className="card p-4 sm:p-5 border border-stone-200 bg-white rounded-2xl shadow-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Lab Staff</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-400">Lab Staff</span>
                 <span className="p-2 rounded-xl bg-amber-50 text-amber-600">
                   <DoorIcon className="w-5 h-5" />
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">
+              <div className="text-2xl sm:text-3xl font-bold text-stone-900">
                 {stats?.total_lab_staff ?? 0}
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">{stats?.assigned_labs_count ?? 0} active laboratories</p>
+              <p className="text-[11px] font-semibold text-stone-500">{stats?.assigned_labs_count ?? 0} active laboratories</p>
             </div>
 
-            <div className="card p-4 sm:p-5 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-2">
+            <div className="card p-4 sm:p-5 border border-stone-200 bg-white rounded-2xl shadow-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Non-Teaching</span>
-                <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-400">Non-Teaching</span>
+                <span className="p-2 rounded-xl bg-stone-50 text-stone-600">
                   <BookIcon className="w-5 h-5" />
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900">
+              <div className="text-2xl sm:text-3xl font-bold text-stone-900">
                 {stats?.total_non_teaching ?? 0}
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">Administrative & support staff</p>
+              <p className="text-[11px] font-semibold text-stone-500">Administrative & support staff</p>
             </div>
 
-            <div className="card p-4 sm:p-5 border border-slate-200 bg-white rounded-2xl shadow-xs space-y-2">
+            <div className="card p-4 sm:p-5 border border-stone-200 bg-white rounded-2xl shadow-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Active On-Duty</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-stone-400">Active On-Duty</span>
                 <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
                   <CheckCircleIcon className="w-5 h-5" />
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-emerald-600">
+              <div className="text-2xl sm:text-3xl font-bold text-emerald-600">
                 {stats?.active_staff ?? 0}
               </div>
-              <p className="text-[11px] font-semibold text-slate-500">{stats?.on_leave_staff ?? 0} currently on leave</p>
+              <p className="text-[11px] font-semibold text-stone-500">{stats?.on_leave_staff ?? 0} currently on leave</p>
             </div>
           </div>
 
@@ -107,20 +104,20 @@ export default function ManagerDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Link
               to="/manager/lab-staff"
-              className="card p-5 border border-slate-200 bg-white rounded-2xl hover:border-primary-500 hover:shadow-md transition-all group flex flex-col justify-between"
+              className="card p-5 border border-stone-200 bg-white rounded-2xl hover:border-stone-500 hover:shadow-md transition-all group flex flex-col justify-between"
             >
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
                   <DoorIcon className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-extrabold text-slate-900 group-hover:text-primary-600 transition-colors">
+                <h3 className="text-base font-semibold text-stone-900 group-hover:text-stone-600 transition-colors">
                   Laboratory Staff & Facilities
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                <p className="text-xs text-stone-500 leading-relaxed font-medium">
                   Manage lab technicians, equipment supervisors, room bindings, and shift allocations.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-primary-600">
+              <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-stone-600">
                 <span>View Lab Staff</span>
                 <span>&rarr;</span>
               </div>
@@ -128,20 +125,20 @@ export default function ManagerDashboard() {
 
             <Link
               to="/manager/non-teaching-staff"
-              className="card p-5 border border-slate-200 bg-white rounded-2xl hover:border-primary-500 hover:shadow-md transition-all group flex flex-col justify-between"
+              className="card p-5 border border-stone-200 bg-white rounded-2xl hover:border-stone-500 hover:shadow-md transition-all group flex flex-col justify-between"
             >
               <div className="space-y-2">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-stone-50 text-stone-700 flex items-center justify-center font-bold">
                   <UsersIcon className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-extrabold text-slate-900 group-hover:text-primary-600 transition-colors">
+                <h3 className="text-base font-semibold text-stone-900 group-hover:text-stone-600 transition-colors">
                   Non-Teaching Staff
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                <p className="text-xs text-stone-500 leading-relaxed font-medium">
                   Maintain administrative clerks, office assistants, library attendants, and departmental support.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-primary-600">
+              <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-stone-600">
                 <span>View Staff</span>
                 <span>&rarr;</span>
               </div>
@@ -149,20 +146,20 @@ export default function ManagerDashboard() {
 
             <Link
               to="/manager/directory"
-              className="card p-5 border border-slate-200 bg-white rounded-2xl hover:border-primary-500 hover:shadow-md transition-all group flex flex-col justify-between"
+              className="card p-5 border border-stone-200 bg-white rounded-2xl hover:border-stone-500 hover:shadow-md transition-all group flex flex-col justify-between"
             >
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
                   <BookIcon className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-extrabold text-slate-900 group-hover:text-primary-600 transition-colors">
+                <h3 className="text-base font-semibold text-stone-900 group-hover:text-stone-600 transition-colors">
                   Unified Staff Directory
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                <p className="text-xs text-stone-500 leading-relaxed font-medium">
                   Search across all operational personnel, contact information, employee codes, and work locations.
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-primary-600">
+              <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-stone-600">
                 <span>Open Directory</span>
                 <span>&rarr;</span>
               </div>

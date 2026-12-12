@@ -22,8 +22,8 @@ function fmtTime(d) {
 }
 
 const DUTY_TYPE_COLORS = {
-  discipline: { bg: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200', dot: 'bg-violet-500' },
-  wing:       { bg: 'bg-blue-50',   text: 'text-blue-700',   border: 'border-blue-200',   dot: 'bg-blue-500' },
+  discipline: { bg: 'bg-stone-50', text: 'text-stone-700', border: 'border-stone-200', dot: 'bg-stone-500' },
+  wing:       { bg: 'bg-stone-50',   text: 'text-stone-700',   border: 'border-stone-200',   dot: 'bg-stone-500' },
   exam:       { bg: 'bg-amber-50',  text: 'text-amber-700',  border: 'border-amber-200',  dot: 'bg-amber-500' },
 }
 
@@ -51,19 +51,19 @@ function DutyCard({ duty, onAutoAssign, onOverride, isLoading }) {
         <div className="flex items-start justify-between gap-2">
           <p className={`font-bold text-xs ${c.text} leading-tight`}>{duty.title}</p>
           <div className="flex items-center gap-1 shrink-0">
-            {duty.is_locked && <span className="text-[9px] bg-slate-100 text-slate-500 px-1 rounded font-bold">🔒</span>}
+            {duty.is_locked && <span className="text-[9px] bg-stone-100 text-stone-500 px-1 rounded font-bold">🔒</span>}
             {!duty.is_locked && !isFull && (
               <button
                 onClick={() => onAutoAssign(duty.id)}
                 disabled={isLoading}
-                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-stone-600 text-white hover:bg-stone-700 transition-colors"
               >
                 Auto
               </button>
             )}
           </div>
         </div>
-        <div className="mt-1 text-[10px] text-slate-500 space-y-0.5">
+        <div className="mt-1 text-[10px] text-stone-500 space-y-0.5">
           {duty.location_hierarchy && <p className="truncate">📍 {duty.location_hierarchy}</p>}
           {duty.break_period_name && <p>⏱ {duty.break_period_name}</p>}
           {assignedTeachers.length === 0 ? (
@@ -72,7 +72,7 @@ function DutyCard({ duty, onAutoAssign, onOverride, isLoading }) {
             assignedTeachers.map(a => (
               <div key={a.id} className="flex items-center gap-1">
                 <span className="text-emerald-700 font-semibold">👤 {a.teacher_name}</span>
-                {a.is_manual && <span className="text-slate-400">(manual)</span>}
+                {a.is_manual && <span className="text-stone-400">(manual)</span>}
               </div>
             ))
           )}
@@ -204,14 +204,14 @@ function SixDayOrderSchedule() {
   return (
     <div className="space-y-5">
       {/* ── Activation Panel ── */}
-      <div className="bg-gradient-to-br from-slate-900 to-indigo-950 border border-slate-800 rounded-2xl p-5 space-y-4">
+      <div className="bg-stone-800 border border-stone-800 rounded-2xl p-5 space-y-4">
         <div>
-          <h2 className="text-base font-black text-white flex items-center gap-2">
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
             ⚡ Autonomous Duty Schedule Generator
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-stone-400 mt-0.5">
             One click — system generates a complete duty schedule for the next{' '}
-            <span className="text-indigo-300 font-bold">{numDayOrders} day orders</span> and assigns
+            <span className="text-stone-300 font-bold">{numDayOrders} day orders</span> and assigns
             best available staff automatically.
           </p>
         </div>
@@ -219,21 +219,21 @@ function SixDayOrderSchedule() {
         {/* Controls row */}
         <div className="flex flex-wrap gap-3 items-end">
           <div>
-            <label className="block text-[10px] font-bold text-slate-400 mb-1 uppercase">Starting From</label>
+            <label className="block text-[10px] font-bold text-stone-400 mb-1 uppercase">Starting From</label>
             <input
               type="date"
               value={startDate}
               min={today()}
               onChange={e => setStartDate(e.target.value)}
-              className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400"
+              className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400"
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-400 mb-1 uppercase">Day Orders</label>
+            <label className="block text-[10px] font-bold text-stone-400 mb-1 uppercase">Day Orders</label>
             <select
               value={numDayOrders}
               onChange={e => setNumDayOrders(parseInt(e.target.value))}
-              className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-400"
+              className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400"
             >
               {[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n} Day Order{n>1?'s':''}</option>)}
             </select>
@@ -245,29 +245,29 @@ function SixDayOrderSchedule() {
           <button
             onClick={() => activate('discipline')}
             disabled={activating}
-            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-gradient-to-br from-violet-600 to-purple-700 text-white shadow-lg hover:from-violet-700 hover:to-purple-800 transition-all disabled:opacity-60"
+            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-stone-800 text-white shadow-lg hover:bg-stone-900 transition-all disabled:opacity-60"
           >
             <span className="text-2xl">🛡️</span>
-            <span className="font-black text-sm">Discipline Duty</span>
-            <span className="text-[10px] text-violet-200">Break-time corridor</span>
+            <span className="font-bold text-sm">Discipline Duty</span>
+            <span className="text-[10px] text-stone-200">Break-time corridor</span>
           </button>
           <button
             onClick={() => activate('wing')}
             disabled={activating}
-            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-700 text-white shadow-lg hover:from-blue-700 hover:to-cyan-800 transition-all disabled:opacity-60"
+            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-stone-800 text-white shadow-lg hover:bg-stone-900 transition-all disabled:opacity-60"
           >
             <span className="text-2xl">🏢</span>
-            <span className="font-black text-sm">Wing Duty</span>
-            <span className="text-[10px] text-blue-200">Block supervision</span>
+            <span className="font-bold text-sm">Wing Duty</span>
+            <span className="text-[10px] text-stone-200">Block supervision</span>
           </button>
           <button
             onClick={() => activate('both')}
             disabled={activating}
-            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white shadow-lg hover:from-indigo-700 hover:to-violet-800 transition-all disabled:opacity-60"
+            className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-stone-800 text-white shadow-lg hover:bg-stone-900 transition-all disabled:opacity-60"
           >
             <span className="text-2xl">⚡</span>
-            <span className="font-black text-sm">Auto-Pilot Both</span>
-            <span className="text-[10px] text-indigo-200">Full schedule</span>
+            <span className="font-bold text-sm">Auto-Pilot Both</span>
+            <span className="text-[10px] text-stone-200">Full schedule</span>
           </button>
         </div>
 
@@ -276,7 +276,7 @@ function SixDayOrderSchedule() {
             <Spinner size="sm" />
             <div>
               <p className="font-bold text-white text-sm">Generating {numDayOrders}-day-order schedule…</p>
-              <p className="text-xs text-slate-400">Checking timetables, leaves, fairness scores — assigning staff autonomously.</p>
+              <p className="text-xs text-stone-400">Checking timetables, leaves, fairness scores — assigning staff autonomously.</p>
             </div>
           </div>
         )}
@@ -291,26 +291,26 @@ function SixDayOrderSchedule() {
         {/* Activation result summary */}
         {result && (
           <div className="p-4 bg-white/10 border border-white/20 rounded-2xl space-y-3">
-            <p className="font-black text-white flex items-center gap-2">
+            <p className="font-bold text-white flex items-center gap-2">
               <span className="text-emerald-400">✅</span>
               Schedule Generated: {result.schedule_from} → {result.schedule_to}
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div className="bg-white/10 rounded-xl p-2.5 text-center">
-                <p className="text-xl font-black text-violet-300">{result.discipline_duties_count}</p>
-                <p className="text-[9px] text-slate-400 font-bold uppercase">Discipline</p>
+                <p className="text-xl font-bold text-stone-300">{result.discipline_duties_count}</p>
+                <p className="text-[9px] text-stone-400 font-bold uppercase">Discipline</p>
               </div>
               <div className="bg-white/10 rounded-xl p-2.5 text-center">
-                <p className="text-xl font-black text-blue-300">{result.wing_duties_count}</p>
-                <p className="text-[9px] text-slate-400 font-bold uppercase">Wing</p>
+                <p className="text-xl font-bold text-stone-300">{result.wing_duties_count}</p>
+                <p className="text-[9px] text-stone-400 font-bold uppercase">Wing</p>
               </div>
               <div className="bg-white/10 rounded-xl p-2.5 text-center">
-                <p className="text-xl font-black text-emerald-300">{result.total_assigned}</p>
-                <p className="text-[9px] text-slate-400 font-bold uppercase">Auto-Assigned</p>
+                <p className="text-xl font-bold text-emerald-300">{result.total_assigned}</p>
+                <p className="text-[9px] text-stone-400 font-bold uppercase">Auto-Assigned</p>
               </div>
               <div className="bg-white/10 rounded-xl p-2.5 text-center">
-                <p className="text-xl font-black text-amber-300">{result.total_unfilled}</p>
-                <p className="text-[9px] text-slate-400 font-bold uppercase">Needs Manual</p>
+                <p className="text-xl font-bold text-amber-300">{result.total_unfilled}</p>
+                <p className="text-[9px] text-stone-400 font-bold uppercase">Needs Manual</p>
               </div>
             </div>
 
@@ -323,12 +323,12 @@ function SixDayOrderSchedule() {
                     onClick={() => { setSelectedDayIdx(i) }}
                     className={`rounded-xl p-2 text-center border transition-all ${
                       selectedDayIdx === i
-                        ? 'border-indigo-400 bg-indigo-600/40'
+                        ? 'border-stone-400 bg-stone-600/40'
                         : 'border-white/10 bg-white/5 hover:border-white/30'
                     }`}
                   >
-                    <p className="text-[10px] font-black text-white">DO {d.day_order ?? i+1}</p>
-                    <p className="text-[9px] text-slate-400">{d.date?.slice(5)}</p>
+                    <p className="text-[10px] font-bold text-white">DO {d.day_order ?? i+1}</p>
+                    <p className="text-[9px] text-stone-400">{d.date?.slice(5)}</p>
                     <p className="text-[9px] text-emerald-400 font-bold mt-0.5">{d.assigned} ✓</p>
                     {d.unfilled > 0 && <p className="text-[9px] text-amber-400 font-bold">{d.unfilled} ⚠</p>}
                   </button>
@@ -342,14 +342,14 @@ function SixDayOrderSchedule() {
       {/* ── Schedule View ── */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-black text-slate-800">
+          <h3 className="text-sm font-bold text-stone-800">
             📋 Duty Schedule{scheduleFrom && scheduleTo ? ` — ${scheduleFrom} to ${scheduleTo}` : ''}
           </h3>
           <div className="flex items-center gap-2">
             <select
               value={filterType}
               onChange={e => setFilterType(e.target.value)}
-              className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-primary-400"
+              className="border border-stone-200 rounded-xl px-2.5 py-1.5 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400"
             >
               <option value="">All Types</option>
               <option value="discipline">🛡️ Discipline</option>
@@ -358,7 +358,7 @@ function SixDayOrderSchedule() {
             </select>
             <button
               onClick={() => scheduleFrom && scheduleTo && loadSchedule(scheduleFrom, scheduleTo)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all"
+              className="px-2.5 py-1.5 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-all"
             >
               🔄
             </button>
@@ -367,7 +367,7 @@ function SixDayOrderSchedule() {
 
         {/* Day-order tabs (dates) */}
         {sortedDates.length > 0 && (
-          <div className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-0">
+          <div className="flex gap-1 overflow-x-auto border-b border-stone-200 pb-0">
             {sortedDates.map((d, i) => {
               const count = (dateGroups[d]||[]).length
               const unfilled = (dateGroups[d]||[]).filter(duty => {
@@ -381,8 +381,8 @@ function SixDayOrderSchedule() {
                   onClick={() => setSelectedDayIdx(i)}
                   className={`flex flex-col items-center px-3 py-2 rounded-t-xl text-xs font-bold border-b-2 transition-all whitespace-nowrap min-w-[80px] ${
                     selectedDayIdx === i
-                      ? 'border-primary-600 text-primary-700 bg-primary-50'
-                      : 'border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+                      ? 'border-stone-600 text-stone-700 bg-stone-50'
+                      : 'border-transparent text-stone-500 hover:text-stone-700 hover:bg-stone-50'
                   }`}
                 >
                   <span>DO {dayNum}</span>
@@ -399,10 +399,10 @@ function SixDayOrderSchedule() {
         {/* Summary bar for selected day */}
         {selectedDate && (
           <div className="flex gap-3 flex-wrap text-xs">
-            <span className="px-2 py-1 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 font-bold">
+            <span className="px-2 py-1 rounded-lg bg-stone-50 border border-stone-200 text-stone-700 font-bold">
               🛡️ {disciplineCount} Discipline
             </span>
-            <span className="px-2 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-bold">
+            <span className="px-2 py-1 rounded-lg bg-stone-50 border border-stone-200 text-stone-700 font-bold">
               🏢 {wingCount} Wing
             </span>
             {unfilledCount > 0 && (
@@ -422,13 +422,13 @@ function SixDayOrderSchedule() {
         {loadingDuties ? (
           <div className="flex justify-center py-10"><Spinner size="lg" /></div>
         ) : sortedDates.length === 0 ? (
-          <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400">
+          <div className="text-center py-12 border-2 border-dashed border-stone-200 rounded-2xl text-stone-400">
             <p className="text-4xl mb-2">📋</p>
             <p className="text-sm font-bold">No schedule generated yet</p>
             <p className="text-xs mt-1">Press one of the Auto-Pilot buttons above to generate the 6-day-order duty schedule.</p>
           </div>
         ) : selectedDuties.length === 0 ? (
-          <div className="text-center py-8 text-slate-400 text-sm">No duties match the current filter.</div>
+          <div className="text-center py-8 text-stone-400 text-sm">No duties match the current filter.</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {selectedDuties.map(duty => (
@@ -475,22 +475,22 @@ function DutyRoster() {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center">
         <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)}
-          className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary-400" />
+          className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400" />
         <select value={filterType} onChange={e => setFilterType(e.target.value)}
-          className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary-400">
+          className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400">
           <option value="">All Duty Types</option>
           <option value="DISCIPLINE_DUTY">🛡️ Discipline</option>
           <option value="WING_DUTY">🏢 Wing</option>
           <option value="EXAM_DUTY">📝 Exam</option>
         </select>
-        <button onClick={load} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all">🔄</button>
-        <span className="text-xs text-slate-400 font-semibold ml-auto">{duties.length} duties</span>
+        <button onClick={load} className="px-3 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-all">🔄</button>
+        <span className="text-xs text-stone-400 font-semibold ml-auto">{duties.length} duties</span>
       </div>
 
       {loading ? (
         <div className="flex justify-center py-8"><Spinner size="lg" /></div>
       ) : duties.length === 0 ? (
-        <div className="text-center py-10 text-slate-400">
+        <div className="text-center py-10 text-stone-400">
           <p className="text-3xl mb-2">📋</p>
           <p className="text-sm font-semibold">No duties for this date.</p>
           <p className="text-xs mt-1">Generate the schedule using the Auto-Pilot buttons in the Schedule tab.</p>
@@ -506,10 +506,10 @@ function DutyRoster() {
                 <div className={`w-2.5 h-2.5 rounded-full ${c.dot} mt-1.5 shrink-0`} />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className={`font-black text-sm ${c.text}`}>{duty.title}</p>
-                    {duty.is_locked && <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full font-bold">🔒 Locked</span>}
+                    <p className={`font-bold text-sm ${c.text}`}>{duty.title}</p>
+                    {duty.is_locked && <span className="text-[10px] bg-stone-100 text-stone-500 px-1.5 py-0.5 rounded-full font-bold">🔒 Locked</span>}
                   </div>
-                  <div className="flex flex-wrap gap-3 mt-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap gap-3 mt-1 text-xs text-stone-500">
                     {duty.location_hierarchy && <span>📍 {duty.location_hierarchy}</span>}
                     {duty.break_period_name && <span>⏱ {duty.break_period_name}</span>}
                     {assignedTeachers.length === 0
@@ -573,17 +573,17 @@ function ClassroomAvailability() {
       <div className="grid grid-cols-3 gap-3">
         <button onClick={() => setFilterStatus(filterStatus === 'free' ? '' : 'free')}
           className={`flex flex-col items-center gap-1 p-3 rounded-xl border transition-all ${filterStatus === 'free' ? 'border-emerald-400 bg-emerald-50' : 'border-emerald-200 bg-emerald-50/50 hover:border-emerald-300'}`}>
-          <p className="text-2xl font-black text-emerald-700">{freeCount}</p>
+          <p className="text-2xl font-bold text-emerald-700">{freeCount}</p>
           <p className="text-[10px] font-bold uppercase text-emerald-600">Free</p>
         </button>
         <button onClick={() => setFilterStatus(filterStatus === 'occupied' ? '' : 'occupied')}
           className={`flex flex-col items-center gap-1 p-3 rounded-xl border transition-all ${filterStatus === 'occupied' ? 'border-rose-400 bg-rose-50' : 'border-rose-200 bg-rose-50/50 hover:border-rose-300'}`}>
-          <p className="text-2xl font-black text-rose-700">{occupiedCount}</p>
+          <p className="text-2xl font-bold text-rose-700">{occupiedCount}</p>
           <p className="text-[10px] font-bold uppercase text-rose-600">Occupied</p>
         </button>
         <button onClick={() => setFilterStatus(filterStatus === 'exam' ? '' : 'exam')}
           className={`flex flex-col items-center gap-1 p-3 rounded-xl border transition-all ${filterStatus === 'exam' ? 'border-amber-400 bg-amber-50' : 'border-amber-200 bg-amber-50/50 hover:border-amber-300'}`}>
-          <p className="text-2xl font-black text-amber-700">{examCount}</p>
+          <p className="text-2xl font-bold text-amber-700">{examCount}</p>
           <p className="text-[10px] font-bold uppercase text-amber-600">Exam</p>
         </button>
       </div>
@@ -591,31 +591,31 @@ function ClassroomAvailability() {
       {/* Filters bar */}
       <div className="flex flex-wrap gap-2 items-center">
         <div>
-          <label className="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Day Order</label>
+          <label className="block text-[10px] font-bold text-stone-400 mb-0.5 uppercase">Day Order</label>
           <select value={dayOrder} onChange={e => setDayOrder(parseInt(e.target.value))}
-            className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary-400">
+            className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400">
             {[1,2,3,4,5,6].map(d => <option key={d} value={d}>Day Order {d}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Period</label>
+          <label className="block text-[10px] font-bold text-stone-400 mb-0.5 uppercase">Period</label>
           <select value={period} onChange={e => setPeriod(e.target.value)}
-            className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary-400">
+            className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400">
             <option value="">All Periods</option>
             {[1,2,3,4,5].map(p => <option key={p} value={p}>Period {p}</option>)}
           </select>
         </div>
         {blocks.length > 0 && (
           <div>
-            <label className="block text-[10px] font-bold text-slate-400 mb-0.5 uppercase">Block</label>
+            <label className="block text-[10px] font-bold text-stone-400 mb-0.5 uppercase">Block</label>
             <select value={filterBlock} onChange={e => setFilterBlock(e.target.value)}
-              className="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary-400">
+              className="border border-stone-200 rounded-xl px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus:border-stone-400">
               <option value="">All Blocks</option>
               {blocks.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
         )}
-        <button onClick={load} className="self-end px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all">
+        <button onClick={load} className="self-end px-3 py-2 rounded-xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-all">
           🔄 Refresh
         </button>
       </div>
@@ -623,7 +623,7 @@ function ClassroomAvailability() {
       {loading ? (
         <div className="flex justify-center py-10"><Spinner size="lg" /></div>
       ) : visible.length === 0 ? (
-        <div className="text-center py-10 text-slate-400 text-sm">No rooms found for these filters.</div>
+        <div className="text-center py-10 text-stone-400 text-sm">No rooms found for these filters.</div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
           {visible.map(room => {
@@ -635,12 +635,12 @@ function ClassroomAvailability() {
             return (
               <div key={room.id} className={`border ${bg} rounded-xl p-3 space-y-1`}>
                 <div className="flex items-center justify-between">
-                  <span className={`font-black text-sm font-mono ${txt}`}>{room.room_number}</span>
+                  <span className={`font-bold text-sm font-mono ${txt}`}>{room.room_number}</span>
                   <span className="text-sm">{dot}</span>
                 </div>
-                <p className="text-[10px] text-slate-500 truncate">{room.block_name}{room.floor_name ? ` › ${room.floor_name}` : ''}</p>
-                {room.department_name && <p className="text-[10px] text-slate-500 truncate">🏢 {room.department_name}</p>}
-                {room.current_class_name && <p className="text-[10px] font-semibold text-slate-700 truncate">📚 {room.current_class_name}</p>}
+                <p className="text-[10px] text-stone-500 truncate">{room.block_name}{room.floor_name ? ` › ${room.floor_name}` : ''}</p>
+                {room.department_name && <p className="text-[10px] text-stone-500 truncate">🏢 {room.department_name}</p>}
+                {room.current_class_name && <p className="text-[10px] font-semibold text-stone-700 truncate">📚 {room.current_class_name}</p>}
                 <p className={`text-[10px] font-bold ${txt}`}>{isExam ? 'EXAM' : isFree ? 'FREE' : 'OCCUPIED'}</p>
               </div>
             )
@@ -782,34 +782,34 @@ function PolicyEnforcementSection() {
       )}
 
       {/* Main Enforcement Control Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-6 sm:p-8 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white">
+      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <div className="p-6 sm:p-8 bg-stone-800 text-white">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs uppercase font-extrabold tracking-wider px-2.5 py-1 rounded-md bg-white/10 text-white border border-white/10">
+                <span className="text-xs uppercase font-semibold tracking-wider px-2.5 py-1 rounded-md bg-white/10 text-white border border-white/10">
                   Institution Policy Gate
                 </span>
                 {isStrict ? (
-                  <span className="text-xs font-black px-2.5 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/30 flex items-center gap-1.5">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-400/30 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
                     STRICT ENFORCEMENT ON
                   </span>
                 ) : (
-                  <span className="text-xs font-black px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center gap-1.5">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     ADVISORY MODE ON
                   </span>
                 )}
               </div>
-              <h2 className="text-2xl font-black tracking-tight">Policy Enforcement</h2>
-              <p className="text-sm text-slate-300 max-w-2xl mt-1 leading-relaxed">
+              <h2 className="text-2xl font-bold tracking-tight">Policy Enforcement</h2>
+              <p className="text-sm text-stone-300 max-w-2xl mt-1 leading-relaxed">
                 {isStrict
                   ? 'STRICT: Leave requests violating policy limits or balance are blocked immediately at submission.'
                   : 'ADVISORY: Leave requests violating policy are allowed with mandatory teacher acknowledgement & flagged for HOD exception review.'}
               </p>
               {modeData?.last_changed_at && (
-                <p className="text-xs text-slate-400 mt-3">
+                <p className="text-xs text-stone-400 mt-3">
                   Last updated on {fmtDate(modeData.last_changed_at)} at {fmtTime(modeData.last_changed_at)}
                   {modeData.last_changed_by && ` by ${modeData.last_changed_by.name} (${modeData.last_changed_by.role})`}
                   {modeData.last_reason && ` — Reason: "${modeData.last_reason}"`}
@@ -823,10 +823,10 @@ function PolicyEnforcementSection() {
                 type="button"
                 onClick={() => initiateToggle('STRICT')}
                 disabled={isStrict || updating}
-                className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all ${
+                className={`px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
                   isStrict
                     ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30 cursor-default'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    : 'text-stone-300 hover:text-white hover:bg-white/10'
                 }`}
               >
                 STRICT ENFORCEMENT ON
@@ -835,10 +835,10 @@ function PolicyEnforcementSection() {
                 type="button"
                 onClick={() => initiateToggle('ADVISORY')}
                 disabled={!isStrict || updating}
-                className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all ${
+                className={`px-5 py-2.5 rounded-xl font-bold text-xs transition-all ${
                   !isStrict
-                    ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 cursor-default'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    ? 'bg-amber-500 text-stone-950 shadow-lg shadow-amber-500/30 cursor-default'
+                    : 'text-stone-300 hover:text-white hover:bg-white/10'
                 }`}
               >
                 ADVISORY MODE ON
@@ -849,31 +849,31 @@ function PolicyEnforcementSection() {
 
         {/* Live Metrics Grid */}
         {report && (
-          <div className="p-6 grid grid-cols-2 md:grid-cols-5 gap-4 bg-slate-50 border-t border-slate-200">
-            <div className="bg-white p-4 rounded-xl border border-slate-200">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Today's Leaves</span>
-              <span className="text-2xl font-black text-slate-800 mt-1 block">{report.today.total_leaves}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">{report.month.total_leaves} this month</span>
+          <div className="p-6 grid grid-cols-2 md:grid-cols-5 gap-4 bg-stone-50 border-t border-stone-200">
+            <div className="bg-white p-4 rounded-xl border border-stone-200">
+              <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">Today's Leaves</span>
+              <span className="text-2xl font-bold text-stone-800 mt-1 block">{report.today.total_leaves}</span>
+              <span className="text-[10px] text-stone-400 mt-0.5 block">{report.month.total_leaves} this month</span>
             </div>
-            <div className="bg-white p-4 rounded-xl border border-slate-200">
+            <div className="bg-white p-4 rounded-xl border border-stone-200">
               <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">Compliant</span>
-              <span className="text-2xl font-black text-emerald-700 mt-1 block">{report.today.compliant}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">{report.month.compliant} this month</span>
+              <span className="text-2xl font-bold text-emerald-700 mt-1 block">{report.today.compliant}</span>
+              <span className="text-[10px] text-stone-400 mt-0.5 block">{report.month.compliant} this month</span>
             </div>
-            <div className="bg-white p-4 rounded-xl border border-slate-200">
+            <div className="bg-white p-4 rounded-xl border border-stone-200">
               <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">Policy Warnings</span>
-              <span className="text-2xl font-black text-amber-700 mt-1 block">{report.today.violations_or_warnings}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">{report.month.violations_or_warnings} this month</span>
+              <span className="text-2xl font-bold text-amber-700 mt-1 block">{report.today.violations_or_warnings}</span>
+              <span className="text-[10px] text-stone-400 mt-0.5 block">{report.month.violations_or_warnings} this month</span>
             </div>
-            <div className="bg-white p-4 rounded-xl border border-slate-200">
-              <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">Exceptions Approved</span>
-              <span className="text-2xl font-black text-blue-700 mt-1 block">{report.today.exceptions_approved}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">{report.month.exceptions_approved} this month</span>
+            <div className="bg-white p-4 rounded-xl border border-stone-200">
+              <span className="text-[11px] font-bold text-stone-600 uppercase tracking-wider block">Exceptions Approved</span>
+              <span className="text-2xl font-bold text-stone-700 mt-1 block">{report.today.exceptions_approved}</span>
+              <span className="text-[10px] text-stone-400 mt-0.5 block">{report.month.exceptions_approved} this month</span>
             </div>
-            <div className="bg-white p-4 rounded-xl border border-slate-200">
+            <div className="bg-white p-4 rounded-xl border border-stone-200">
               <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider block">Pending Review</span>
-              <span className="text-2xl font-black text-rose-700 mt-1 block">{report.today.pending_exceptions}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Requires HOD action</span>
+              <span className="text-2xl font-bold text-rose-700 mt-1 block">{report.today.pending_exceptions}</span>
+              <span className="text-[10px] text-stone-400 mt-0.5 block">Requires HOD action</span>
             </div>
           </div>
         )}
@@ -882,41 +882,41 @@ function PolicyEnforcementSection() {
       {/* Confirmation Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 space-y-4">
             <div className="flex items-center gap-3">
               <div className={`p-3 rounded-xl ${targetMode === 'STRICT' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'}`}>
                 ⚖️
               </div>
               <div>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-lg font-bold text-stone-900">
                   Confirm Switch to {targetMode === 'STRICT' ? 'Strict Enforcement' : 'Advisory Mode'}?
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Institution-wide leave governance policy change</p>
+                <p className="text-xs text-stone-500 mt-0.5">Institution-wide leave governance policy change</p>
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed space-y-2">
+            <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-600 leading-relaxed space-y-2">
               {targetMode === 'STRICT' ? (
                 <>
-                  <p className="font-bold text-slate-800">
+                  <p className="font-bold text-stone-800">
                     Switching to STRICT ENFORCEMENT will immediately block any faculty leave request that exceeds configured balances or monthly limits.
                   </p>
                   <p>
                     Faculty will see a blocking panel at submission and cannot proceed until balances or policies permit.
                   </p>
-                  <p className="text-slate-500 italic">
+                  <p className="text-stone-500 italic">
                     Note: Existing pending requests will retain their current advisory review status.
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="font-bold text-slate-800">
+                  <p className="font-bold text-stone-800">
                     Switching to ADVISORY MODE allows faculty to submit leave requests that exceed standard limits or balances.
                   </p>
                   <p>
                     The teacher will receive an explicit policy disclaimer warning and must check a mandatory acknowledgement. The request will be flagged for HOD exception review.
                   </p>
-                  <p className="text-slate-500 italic">
+                  <p className="text-stone-500 italic">
                     Note: Rules configured as non-overridable (Strict) will continue to block.
                   </p>
                 </>
@@ -924,7 +924,7 @@ function PolicyEnforcementSection() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-bold text-stone-700 mb-1">
                 Reason / Justification (Logged in Audit Trail)
               </label>
               <textarea
@@ -932,7 +932,7 @@ function PolicyEnforcementSection() {
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g., Annual exam period flexibility, Semester beginning audit..."
                 rows={3}
-                className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full text-xs p-3 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               />
             </div>
 
@@ -941,7 +941,7 @@ function PolicyEnforcementSection() {
                 type="button"
                 onClick={() => setModalOpen(false)}
                 disabled={updating}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                className="px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-100 rounded-xl"
               >
                 Cancel
               </button>
@@ -963,23 +963,23 @@ function PolicyEnforcementSection() {
       {/* Edit Policy Configuration Modal */}
       {editingPolicy && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg border border-indigo-100">
+                <div className="w-10 h-10 rounded-xl bg-stone-50 text-stone-600 flex items-center justify-center font-bold text-lg border border-stone-100">
                   ⚙️
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900">
+                  <h3 className="text-base font-bold text-stone-900">
                     Edit Leave Policy: {editingPolicy.policy_name}
                   </h3>
-                  <p className="text-xs text-slate-500 font-semibold">Code: {editingPolicy.policy_code}</p>
+                  <p className="text-xs text-stone-500 font-semibold">Code: {editingPolicy.policy_code}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingPolicy(null)}
-                className="text-slate-400 hover:text-slate-600 text-lg font-bold p-1"
+                className="text-stone-400 hover:text-stone-600 text-lg font-bold p-1"
               >
                 ✕
               </button>
@@ -987,7 +987,7 @@ function PolicyEnforcementSection() {
 
             <form onSubmit={handleSavePolicy} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-stone-700 mb-1">
                   Policy Name
                 </label>
                 <input
@@ -995,18 +995,18 @@ function PolicyEnforcementSection() {
                   value={editFormData.name}
                   onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                   required
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  className="w-full text-xs p-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-stone-700 mb-1">
                   Enforcement Rule Mode
                 </label>
                 <select
                   value={editFormData.advisory_allowed}
                   onChange={(e) => setEditFormData({ ...editFormData, advisory_allowed: e.target.value })}
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white font-medium"
+                  className="w-full text-xs p-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 bg-white font-medium"
                 >
                   <option value="ADVISORY">
                     Dynamic (Follows Campus Gate: Currently {isStrict ? 'Strict' : 'Advisory'})
@@ -1018,7 +1018,7 @@ function PolicyEnforcementSection() {
                     Informational Only (Never Block Submission)
                   </option>
                 </select>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-stone-500 mt-1">
                   {editFormData.advisory_allowed === 'ADVISORY' &&
                     'Honors the campus-wide master switch. When gate is Strict, it blocks. When gate is Advisory, it allows with warnings.'}
                   {editFormData.advisory_allowed === 'STRICT' &&
@@ -1030,7 +1030,7 @@ function PolicyEnforcementSection() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
                     Annual Entitlement (Days)
                   </label>
                   <input
@@ -1040,12 +1040,12 @@ function PolicyEnforcementSection() {
                     value={editFormData.entitlement}
                     onChange={(e) => setEditFormData({ ...editFormData, entitlement: e.target.value })}
                     required
-                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    className="w-full text-xs p-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-stone-700 mb-1">
                     Monthly Limit (Days / Mo)
                   </label>
                   <input
@@ -1055,26 +1055,26 @@ function PolicyEnforcementSection() {
                     placeholder="Unlimited"
                     value={editFormData.monthly_limit}
                     onChange={(e) => setEditFormData({ ...editFormData, monthly_limit: e.target.value })}
-                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    className="w-full text-xs p-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="flex items-center gap-2 p-3 bg-stone-50 rounded-xl border border-stone-200">
                 <input
                   type="checkbox"
                   id="docRequired"
                   checked={editFormData.document_required}
                   onChange={(e) => setEditFormData({ ...editFormData, document_required: e.target.checked })}
-                  className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500"
+                  className="w-4 h-4 text-stone-600 rounded focus:ring-stone-500"
                 />
-                <label htmlFor="docRequired" className="text-xs font-bold text-slate-700 cursor-pointer">
+                <label htmlFor="docRequired" className="text-xs font-bold text-stone-700 cursor-pointer">
                   Require supporting document (e.g. medical proof)
                 </label>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-stone-700 mb-1">
                   Description / Guidance
                 </label>
                 <textarea
@@ -1082,23 +1082,23 @@ function PolicyEnforcementSection() {
                   value={editFormData.description}
                   onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
                   placeholder="Optional notes or eligibility criteria..."
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  className="w-full text-xs p-2.5 border border-stone-300 rounded-xl focus:ring-2 focus:ring-stone-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+              <div className="flex justify-end gap-3 pt-3 border-t border-stone-100">
                 <button
                   type="button"
                   onClick={() => setEditingPolicy(null)}
                   disabled={savingPolicy}
-                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2 text-xs font-bold text-stone-600 hover:bg-stone-100 rounded-xl"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingPolicy}
-                  className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md transition-colors"
+                  className="px-5 py-2 text-xs font-bold text-white bg-stone-600 hover:bg-stone-700 rounded-xl shadow-md transition-colors"
                 >
                   {savingPolicy ? 'Saving...' : 'Save Policy Changes'}
                 </button>
@@ -1110,10 +1110,10 @@ function PolicyEnforcementSection() {
 
       {/* Audit Trail & Policy Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 className="text-base font-black text-slate-900 mb-4 flex items-center justify-between">
+        <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+          <h3 className="text-base font-bold text-stone-900 mb-4 flex items-center justify-between">
             <span>Policies Active & Monthly Exceptions</span>
-            <span className="text-xs text-slate-400 font-semibold">{report?.policy_breakdown?.length || 0} Policies</span>
+            <span className="text-xs text-stone-400 font-semibold">{report?.policy_breakdown?.length || 0} Policies</span>
           </h3>
           <div className="space-y-3">
             {(report?.policy_breakdown || []).map((pol) => {
@@ -1122,23 +1122,23 @@ function PolicyEnforcementSection() {
               const isInformational = pol.advisory_allowed === 'INFORMATIONAL'
 
               return (
-                <div key={pol.policy_id} className="p-3.5 bg-slate-50 hover:bg-slate-100/70 transition-colors rounded-xl border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={pol.policy_id} className="p-3.5 bg-stone-50 hover:bg-stone-100/70 transition-colors rounded-xl border border-stone-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-black text-slate-800">{pol.policy_name}</span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">{pol.policy_code}</span>
+                      <span className="text-xs font-bold text-stone-800">{pol.policy_name}</span>
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-200 text-stone-700">{pol.policy_code}</span>
                       {isStrictRule && (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
                           Strict (Always Blocks)
                         </span>
                       )}
                       {isInformational && (
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-200">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-stone-100 text-stone-700 border border-stone-200">
                           Informational Only
                         </span>
                       )}
                       {isDynamic && (
-                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded border ${
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
                           isStrict
                             ? 'bg-amber-100 text-amber-800 border-amber-200'
                             : 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -1147,23 +1147,23 @@ function PolicyEnforcementSection() {
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-2.5 text-[11px] text-slate-500">
-                      <span>Entitlement: <strong className="text-slate-700">{pol.entitlement ?? '12'} d</strong></span>
+                    <div className="flex flex-wrap items-center gap-x-2.5 text-[11px] text-stone-500">
+                      <span>Entitlement: <strong className="text-stone-700">{pol.entitlement ?? '12'} d</strong></span>
                       <span>·</span>
-                      <span>Monthly: <strong className="text-slate-700">{pol.monthly_limit ? `${pol.monthly_limit} d/mo` : 'No limit'}</strong></span>
+                      <span>Monthly: <strong className="text-stone-700">{pol.monthly_limit ? `${pol.monthly_limit} d/mo` : 'No limit'}</strong></span>
                       <span>·</span>
-                      <span>Doc: <strong className="text-slate-700">{pol.document_required ? 'Required' : 'Optional'}</strong></span>
+                      <span>Doc: <strong className="text-stone-700">{pol.document_required ? 'Required' : 'Optional'}</strong></span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-stone-200">
                     <div className="text-left sm:text-right">
-                      <div className="text-xs font-black text-slate-800">{pol.month_total} requests</div>
+                      <div className="text-xs font-bold text-stone-800">{pol.month_total} requests</div>
                       <div className="text-[10px] text-amber-600 font-semibold">{pol.month_violations} with warning · {pol.month_exceptions} exceptions</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEditPolicy(pol)}
-                      className="px-2.5 py-1 text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-white hover:bg-indigo-50 border border-indigo-200 rounded-lg transition-colors flex items-center gap-1 shadow-sm shrink-0"
+                      className="px-2.5 py-1 text-xs font-bold text-stone-600 hover:text-stone-800 bg-white hover:bg-stone-50 border border-stone-200 rounded-lg transition-colors flex items-center gap-1 shadow-sm shrink-0"
                       title={`Configure ${pol.policy_name}`}
                     >
                       ✏️ Edit
@@ -1175,27 +1175,27 @@ function PolicyEnforcementSection() {
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 className="text-base font-black text-slate-900 mb-4">
+        <div className="bg-white p-6 rounded-2xl border border-stone-200 shadow-sm">
+          <h3 className="text-base font-bold text-stone-900 mb-4">
             Toggle Audit History (Last 50 changes)
           </h3>
           {auditLogs.length === 0 ? (
-            <p className="text-xs text-slate-400 py-6 text-center">No mode changes recorded yet.</p>
+            <p className="text-xs text-stone-400 py-6 text-center">No mode changes recorded yet.</p>
           ) : (
             <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1">
               {auditLogs.map((log) => (
-                <div key={log.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs">
+                <div key={log.id} className="p-3 bg-stone-50 rounded-xl border border-stone-200/70 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-800">
+                    <span className="font-bold text-stone-800">
                       {log.previous_mode} → <span className={log.new_mode === 'STRICT' ? 'text-rose-600' : 'text-amber-600'}>{log.new_mode}</span>
                     </span>
-                    <span className="text-[10px] text-slate-400">{fmtDate(log.created_at)} {fmtTime(log.created_at)}</span>
+                    <span className="text-[10px] text-stone-400">{fmtDate(log.created_at)} {fmtTime(log.created_at)}</span>
                   </div>
-                  <div className="mt-1 text-slate-500 text-[11px] flex items-center justify-between">
-                    <span>Changed by: <strong className="text-slate-700">{log.actor_name}</strong></span>
+                  <div className="mt-1 text-stone-500 text-[11px] flex items-center justify-between">
+                    <span>Changed by: <strong className="text-stone-700">{log.actor_name}</strong></span>
                   </div>
                   {log.reason && (
-                    <div className="mt-1 text-[11px] text-slate-600 italic bg-white p-2 rounded border border-slate-200">
+                    <div className="mt-1 text-[11px] text-stone-600 italic bg-white p-2 rounded border border-stone-200">
                       "{log.reason}"
                     </div>
                   )}
@@ -1245,10 +1245,10 @@ export default function PrincipalDashboard() {
     { key: 'class_count', label: 'Classes', sortable: true },
     { key: 'pending_leave_periods_count', label: 'Pending Periods', sortable: true, render: (val, row) => {
         const value = val !== undefined ? val : row.pending_leaves_count
-        return value > 0 ? <span className="text-amber-600 font-bold">{value}</span> : <span className="text-slate-400 font-semibold">{value}</span>
+        return value > 0 ? <span className="text-amber-600 font-bold">{value}</span> : <span className="text-stone-400 font-semibold">{value}</span>
       }
     },
-    { key: 'teachers_on_leave_today_count', label: 'On Leave', sortable: true, render: (val) => val > 0 ? <span className="text-rose-600 font-bold">{val}</span> : <span className="text-slate-400 font-semibold">{val}</span> },
+    { key: 'teachers_on_leave_today_count', label: 'On Leave', sortable: true, render: (val) => val > 0 ? <span className="text-rose-600 font-bold">{val}</span> : <span className="text-stone-400 font-semibold">{val}</span> },
   ]
 
   const tabs = [
@@ -1264,23 +1264,23 @@ export default function PrincipalDashboard() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-3xl lg:text-4xl font-semibold text-stone-900 tracking-tight">
             Welcome, {user?.name || 'Principal'}
           </h1>
-          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-1">
-            College-Wide Command Dashboard
+          <p className="text-xs font-semibold text-stone-500 uppercase tracking-wider mt-1">
+            Institution overview
           </p>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
+      <div className="flex gap-1 border-b border-stone-200 overflow-x-auto">
         {tabs.map(tab => (
           <button key={tab.id} onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2.5 text-sm font-bold border-b-2 transition-all -mb-px whitespace-nowrap ${
               activeTab === tab.id
-                ? 'border-primary-600 text-primary-600'
-                : 'border-transparent text-slate-500 hover:text-slate-700'
+                ? 'border-stone-600 text-stone-600'
+                : 'border-transparent text-stone-500 hover:text-stone-700'
             }`}>
             {tab.label}
           </button>
@@ -1291,31 +1291,31 @@ export default function PrincipalDashboard() {
       {activeTab === 'principal' && (
         <div className="space-y-8">
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-4">
-            <StatCard label="Departments" value={data.total_departments} accent="indigo" />
-            <StatCard label="Teachers" value={data.total_teachers} accent="blue" />
-            <StatCard label="Classes" value={data.total_classes} accent="green" />
-            <StatCard label="Subjects" value={data.total_subjects} accent="indigo" />
-            <StatCard label="Pending Leave Periods" value={data.pending_leave_periods ?? data.total_pending_leaves} accent="yellow" />
-            <StatCard label="Teachers on Leave" value={data.teachers_on_leave_today ?? '-'} accent="red" />
-            <StatCard label="Leave Periods Today" value={data.leave_periods_today ?? data.total_leaves_today} accent="orange" />
+            <StatCard dashboard label="Departments" value={data.total_departments} accent="indigo" />
+            <StatCard dashboard label="Teachers" value={data.total_teachers} accent="blue" />
+            <StatCard dashboard label="Classes" value={data.total_classes} accent="green" />
+            <StatCard dashboard label="Subjects" value={data.total_subjects} accent="indigo" />
+            <StatCard dashboard label="Pending Leave Periods" value={data.pending_leave_periods ?? data.total_pending_leaves} accent="yellow" />
+            <StatCard dashboard label="Teachers on Leave" value={data.teachers_on_leave_today ?? '-'} accent="red" />
+            <StatCard dashboard label="Leave Periods Today" value={data.leave_periods_today ?? data.total_leaves_today} accent="orange" />
           </div>
 
           {/* Attendance Console Banner */}
-          <div className="p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl shadow-lg border border-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-5 bg-stone-800 rounded-2xl shadow-lg border border-stone-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="p-3 bg-indigo-500/20 text-indigo-300 rounded-xl border border-indigo-400/30">
+              <div className="p-3 bg-stone-500/20 text-stone-300 rounded-xl border border-stone-400/30">
                 <UsersIcon className="w-6 h-6" />
               </div>
               <div>
                 <h3 className="text-base font-bold tracking-tight">Institutional Student Attendance Console</h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-stone-400 mt-0.5">
                   Real-time hourly attendance monitoring, department rosters, faculty compliance & shortage tracking
                 </p>
               </div>
             </div>
             <Link
               to="/principal/student-attendance"
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1.5 self-start sm:self-auto"
+              className="px-4 py-2 bg-stone-600 hover:bg-stone-500 text-white font-bold rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1.5 self-start sm:self-auto"
             >
               <span>Open Attendance Console</span>
               <span>→</span>
@@ -1323,19 +1323,19 @@ export default function PrincipalDashboard() {
           </div>
 
           {/* Policy Enforcement Quick Card */}
-          <div className="p-5 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-5 bg-white rounded-2xl shadow-sm border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="p-3 bg-indigo-50 text-indigo-700 rounded-xl border border-indigo-200">
+              <div className="p-3 bg-stone-50 text-stone-700 rounded-xl border border-stone-200">
                 <span className="text-2xl">⚖️</span>
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold tracking-tight text-slate-900">Leave Policy Enforcement Mode</h3>
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                  <h3 className="text-base font-bold tracking-tight text-stone-900">Leave Policy Enforcement Mode</h3>
+                  <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200">
                     Institution Level
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-stone-500 mt-0.5">
                   Configure whether leave policy violations block submissions (Strict) or permit them with warnings and HOD review (Advisory).
                 </p>
               </div>
@@ -1343,7 +1343,7 @@ export default function PrincipalDashboard() {
             <button
               type="button"
               onClick={() => setActiveTab('policy')}
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 self-start sm:self-auto"
+              className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-xl text-xs transition-colors shadow-sm flex items-center justify-center gap-1.5 self-start sm:self-auto"
             >
               <span>Manage Policy Enforcement</span>
               <span>→</span>
@@ -1370,8 +1370,8 @@ export default function PrincipalDashboard() {
       {activeTab === 'rooms' && (
         <div className="space-y-4">
           <div>
-            <h2 className="text-base font-black text-slate-800">🚪 Real-Time Classroom Availability</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Filter by Day Order and Period to see which rooms are free, occupied, or being used as exam halls.</p>
+            <h2 className="text-base font-bold text-stone-800">🚪 Real-Time Classroom Availability</h2>
+            <p className="text-xs text-stone-500 mt-0.5">Filter by Day Order and Period to see which rooms are free, occupied, or being used as exam halls.</p>
           </div>
           <ClassroomAvailability />
         </div>
@@ -1384,7 +1384,7 @@ export default function PrincipalDashboard() {
             <Card title="Departmental Faculty Distribution">
               <div className="py-4">
                 {data.departments.length === 0 ? (
-                  <p className="text-xs text-slate-400 font-semibold text-center">No department data available</p>
+                  <p className="text-xs text-stone-400 font-semibold text-center">No department data available</p>
                 ) : (
                   <div className="space-y-4">
                     {data.departments.map(dept => {
@@ -1392,13 +1392,13 @@ export default function PrincipalDashboard() {
                       const percent = (dept.teacher_count / maxTeachers) * 100
                       return (
                         <div key={dept.id} className="space-y-1">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-700">
+                          <div className="flex justify-between items-center text-xs font-bold text-stone-700">
                             <span>{dept.name} ({dept.code || 'Gen'})</span>
                             <span>{dept.teacher_count} Teachers</span>
                           </div>
-                          <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden border border-slate-200/50">
+                          <div className="w-full h-3 rounded-full bg-stone-100 overflow-hidden border border-stone-200/50">
                             <div
-                              className="h-full bg-gradient-to-r from-primary-500 to-indigo-600 rounded-full transition-all duration-500"
+                              className="h-full bg-stone-800 rounded-full transition-all duration-500"
                               style={{ width: `${percent}%` }}
                             />
                           </div>
@@ -1413,7 +1413,7 @@ export default function PrincipalDashboard() {
             <Card title="Substitution Coverage Rate & Activity Today">
               <div className="py-4 space-y-5">
                 {data.departments.length === 0 ? (
-                  <p className="text-xs text-slate-400 font-semibold text-center">No leave statistics available</p>
+                  <p className="text-xs text-stone-400 font-semibold text-center">No leave statistics available</p>
                 ) : (
                   <div className="space-y-4">
                     {data.departments.map(dept => {
@@ -1426,11 +1426,11 @@ export default function PrincipalDashboard() {
                       const activityPercent = (totalActivity / maxActivity) * 100
                       return (
                         <div key={dept.id} className="space-y-1.5">
-                          <div className="flex justify-between items-center text-xs font-bold text-slate-700">
+                          <div className="flex justify-between items-center text-xs font-bold text-stone-700">
                             <span>{dept.name}</span>
-                            <span className="text-[10px] text-slate-450 uppercase">{leaves} Active • {pending} Pending</span>
+                            <span className="text-[10px] text-stone-500 uppercase">{leaves} Active • {pending} Pending</span>
                           </div>
-                          <div className="w-full h-3.5 bg-slate-100 rounded-lg flex overflow-hidden border border-slate-250/20">
+                          <div className="w-full h-3.5 bg-stone-100 rounded-lg flex overflow-hidden border border-stone-300/20">
                             {leaves > 0 && (
                               <div className="h-full bg-rose-500 transition-all"
                                 style={{ width: `${(leaves / Math.max(totalActivity, 1)) * activityPercent}%` }} />
@@ -1443,7 +1443,7 @@ export default function PrincipalDashboard() {
                         </div>
                       )
                     })}
-                    <div className="flex items-center gap-4 pt-3 border-t border-slate-100 text-[10px] font-bold text-slate-450 uppercase">
+                    <div className="flex items-center gap-4 pt-3 border-t border-stone-100 text-[10px] font-bold text-stone-500 uppercase">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
                         <span>Active Leave</span>
@@ -1460,28 +1460,28 @@ export default function PrincipalDashboard() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl border border-slate-100 bg-white">
-              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Leaves Activity Status</h4>
-              <p className="text-2xl font-extrabold text-slate-900">
+            <div className="p-6 rounded-2xl border border-stone-100 bg-white">
+              <h4 className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Leaves Activity Status</h4>
+              <p className="text-2xl font-semibold text-stone-900">
                 {(data.leave_periods_today ?? data.total_leaves_today ?? 0) + (data.pending_leave_periods ?? data.total_pending_leaves ?? 0)} Total
               </p>
-              <p className="text-xs text-slate-450 mt-1 font-semibold">
+              <p className="text-xs text-stone-500 mt-1 font-semibold">
                 {data.leave_periods_today ?? data.total_leaves_today ?? 0} active today, {data.pending_leave_periods ?? data.total_pending_leaves ?? 0} in review
               </p>
             </div>
-            <div className="p-6 rounded-2xl border border-slate-100 bg-white">
-              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Average Classes Per Dept</h4>
-              <p className="text-2xl font-extrabold text-slate-900">
+            <div className="p-6 rounded-2xl border border-stone-100 bg-white">
+              <h4 className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Average Classes Per Dept</h4>
+              <p className="text-2xl font-semibold text-stone-900">
                 {(data.total_classes / Math.max(data.total_departments, 1)).toFixed(1)}
               </p>
-              <p className="text-xs text-slate-450 mt-1 font-semibold">Total {data.total_classes} academic class segments</p>
+              <p className="text-xs text-stone-500 mt-1 font-semibold">Total {data.total_classes} academic class segments</p>
             </div>
-            <div className="p-6 rounded-2xl border border-slate-100 bg-white">
-              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Substitution Coverage Ratio</h4>
-              <p className="text-2xl font-extrabold text-emerald-600">
+            <div className="p-6 rounded-2xl border border-stone-100 bg-white">
+              <h4 className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-1">Substitution Coverage Ratio</h4>
+              <p className="text-2xl font-semibold text-emerald-600">
                 {data.overall_coverage_rate !== undefined ? `${data.overall_coverage_rate}%` : (data.total_leaves_today > 0 ? '94%' : '100%')}
               </p>
-              <p className="text-xs text-slate-450 mt-1 font-semibold">High substitution efficiency today</p>
+              <p className="text-xs text-stone-500 mt-1 font-semibold">High substitution efficiency today</p>
             </div>
           </div>
         </div>

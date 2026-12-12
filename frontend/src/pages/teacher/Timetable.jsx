@@ -2524,7 +2524,7 @@ const CSS = `
   margin-top: 2px;
 }
 
-.cell-hour-badge--theory { background: #EFF6FF; color: #1D4ED8; }
+.cell-hour-badge--theory { background: #EFF6FF; color: #38362f; }
 .cell-hour-badge--lab    { background: #FFFBEB; color: #B45309; }
 
 .cell-plus {
@@ -2611,7 +2611,7 @@ const CSS = `
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #818CF8 0%, #6366F1 100%);
+  background: #38362f;
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -2678,7 +2678,7 @@ const CSS = `
   letter-spacing: .04em;
 }
 
-.cd-hour-chip--theory { background: #EFF6FF; color: #1D4ED8; }
+.cd-hour-chip--theory { background: #EFF6FF; color: #38362f; }
 .cd-hour-chip--lab    { background: #FFFBEB; color: #B45309; }
 
 .tt-remove-btn {
@@ -2790,13 +2790,13 @@ const CSS = `
 .conflict-reason p, .conflict-resolution p { margin: 3px 0 0; font-size: 12px; line-height: 1.45; }
 .conflict-time { margin: 12px 0; padding: 9px 11px; border-radius: 8px; background: #F3F4F6; font-size: 12px; font-weight: 700; color: #374151; }
 .conflict-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.conflict-comparison section { border: 1px solid #DBEAFE; background: #F8FBFF; border-radius: 10px; padding: 10px; }
+.conflict-comparison section { border: 1px solid #DEDACD; background: #F8F6EF; border-radius: 10px; padding: 10px; }
 .conflict-comparison .conflict-existing { border-color: #FECACA; background: #FFF8F8; }
-.conflict-comparison h4 { margin: 0 0 8px; font-size: 11px; color: #1D4ED8; }
+.conflict-comparison h4 { margin: 0 0 8px; font-size: 11px; color: #38362f; }
 .conflict-existing h4 { color: #B91C1C; }
 .conflict-comparison p { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0; font-size: 11px; font-weight: 600; }
 .conflict-comparison p span { color: #6B7280; font-weight: 500; }
-.conflict-resolution { margin: 12px 0; padding: 10px 12px; border-left: 3px solid #2563EB; background: #EFF6FF; border-radius: 0 8px 8px 0; color: #1E3A8A; }
+.conflict-resolution { margin: 12px 0; padding: 10px 12px; border-left: 3px solid #787568; background: #F8F6EF; border-radius: 0 8px 8px 0; color: #1E3A8A; }
 @media (max-width: 560px) { .conflict-comparison { grid-template-columns: 1fr; } }
 
 /* ─── Responsive display controls ─── */

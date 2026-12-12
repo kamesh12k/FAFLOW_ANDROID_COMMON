@@ -161,13 +161,13 @@ export default function TimetableApprovals() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-gray-900">Timetable Approvals</h1>
-            <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
+            <h1 className="text-xl font-semibold text-stone-900">Pending timetable approvals</h1>
+            <span className="px-2.5 py-0.5 bg-stone-100 text-stone-800 text-xs font-bold rounded-full">
               {items.length} Pending
             </span>
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            Review teacher-submitted timetable entries. Approve all pending requests with one click or review individually.
+            Review and decide pending teacher requests.
           </p>
         </div>
 
@@ -196,10 +196,10 @@ export default function TimetableApprovals() {
                 <button
                   onClick={() => handleBulkReview(true)}
                   disabled={actionLoading !== null}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 bg-stone-800 hover:bg-stone-900 text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading === 'bulk_approve' ? <Spinner size="sm" /> : <span>⚡</span>}
-                  <span>One-Click Approve All ({items.length})</span>
+                  <span>Approve all ({items.length})</span>
                 </button>
                 <button
                   onClick={() => handleBulkReview(false)}
@@ -225,7 +225,7 @@ export default function TimetableApprovals() {
               placeholder="Search teacher, class, or subject…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg w-full sm:max-w-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="px-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg w-full sm:max-w-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-700"
             />
             <p className="text-xs text-gray-500 font-medium shrink-0">
               Showing {filteredItems.length} of {items.length} pending requests
@@ -247,7 +247,7 @@ export default function TimetableApprovals() {
                       type="checkbox"
                       checked={selectedIds.size === filteredItems.length && filteredItems.length > 0}
                       onChange={toggleSelectAll}
-                      className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      className="rounded border-gray-300 text-stone-800 focus:ring-stone-500 cursor-pointer"
                     />
                   </th>
                   {['Teacher', 'Class & Section', 'Subject', 'Schedule & Timing', 'Submission Date', 'One-Click Action'].map(h => (
@@ -264,18 +264,18 @@ export default function TimetableApprovals() {
                   const isProcessing = actionLoading === item.id
 
                   return (
-                    <tr key={item.id} className={`hover:bg-indigo-50/30 transition-colors ${isSelected ? 'bg-indigo-50/40' : ''}`}>
+                    <tr key={item.id} className={`hover:bg-stone-50 transition-colors ${isSelected ? 'bg-stone-100' : ''}`}>
                       <td className="p-3.5 text-center">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectOne(item.id)}
-                          className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          className="rounded border-gray-300 text-stone-800 focus:ring-stone-500 cursor-pointer"
                         />
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-stone-100 text-stone-800 font-bold text-xs flex items-center justify-center shrink-0">
                             {(t?.name || '').trim().charAt(0) || 'T'}
                           </div>
                           <div>

@@ -56,11 +56,11 @@ export default function AppShell() {
   const needsOnboardingTour = user && user.policy_version_accepted && !user.onboarding_completed
 
   return (
-    <div className="flex h-screen max-h-screen overflow-hidden bg-[var(--color-bg,#F5F6F8)] text-slate-800">
+    <div className="flex h-screen max-h-screen overflow-hidden bg-[#f8f6ef] text-[#302e29] dark:bg-[var(--color-surface)] dark:text-[var(--color-text-base)]">
       {/* Keyboard Accessibility Skip Link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-primary-700 focus:font-bold focus:shadow-xl focus:rounded-xl focus:border-2 focus:border-primary-600 focus:outline-none"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-[#302e29] focus:font-bold focus:shadow-xl focus:rounded-xl focus:border-2 focus:border-[#514d43] focus:outline-none"
       >
         Skip to main content
       </a>
@@ -74,7 +74,7 @@ export default function AppShell() {
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-24 lg:pb-8"
           tabIndex={-1}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
             <ErrorBoundary inline>
               <Outlet />
             </ErrorBoundary>

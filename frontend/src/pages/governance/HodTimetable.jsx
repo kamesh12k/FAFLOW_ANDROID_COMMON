@@ -409,21 +409,20 @@ export default function HodTimetable() {
     setSaving(true);
     try {
       const { day, period, existing } = sheet;
-      if (existing) {
-        await timetableApi.deleteSlot(existing.id);
-        undoStack.current.push({ action: 'remove', slot: existing });
-      }
-      const res = await timetableApi.createSlot({
+      const payload = {
         teacher_id: selTeacher.id,
         subject_id: selSubj?.id ?? null,
         class_id: selClsId,
         room_id: selRoom?.id ?? null,
         day_order: day,
         period_number: period,
-      });
+      };
+      const res = existing
+        ? await timetableApi.updateSlot(existing.id, payload)
+        : await timetableApi.createSlot(payload);
       const ns = res.data;
-      undoStack.current.push({ action: 'add', slot: ns });
-      setClassSlots((prev) => [...prev.filter((s) => !(s.day_order === day && s.period_number === period)), ns]);
+      undoStack.current.push(existing ? { action: 'edit', slot: existing } : { action: 'add', slot: ns });
+      setClassSlots((prev) => existing ? prev.map((s) => s.id === existing.id ? ns : s) : [...prev, ns]);
       const lbl = `DO${day} P${period} — ${selSubj?.code ?? 'Duty'} / ${selTeacher.name}`;
       setLastSaved(lbl);
       toast.success(`Saved: ${lbl}`);
@@ -454,7 +453,8 @@ export default function HodTimetable() {
   };
 
   const handleUndo = async () => {
-    const last = undoStack.current.pop();
+    if (saving) return;
+    const last = undoStack.current.at(-1);
     if (!last) {
       toast.error('Nothing to undo');
       return;
@@ -466,17 +466,24 @@ export default function HodTimetable() {
         setClassSlots((prev) => prev.filter((s) => s.id !== last.slot.id));
         toast.success('Undone — slot removed');
       } else {
-        const res = await timetableApi.createSlot({
+        const payload = {
           teacher_id: last.slot.teacher_id,
           subject_id: last.slot.subject_id,
           class_id: last.slot.class_id,
           room_id: last.slot.room_id,
           day_order: last.slot.day_order,
           period_number: last.slot.period_number,
-        });
-        setClassSlots((prev) => [...prev, res.data]);
+        };
+        if (last.action === 'edit') {
+          const res = await timetableApi.updateSlot(last.slot.id, payload);
+          setClassSlots((prev) => prev.map((s) => s.id === last.slot.id ? res.data : s));
+        } else {
+          const res = await timetableApi.createSlot(payload);
+          setClassSlots((prev) => [...prev, res.data]);
+        }
         toast.success('Undone — slot restored');
       }
+      undoStack.current.pop();
       setLastSaved(null);
     } catch {
       toast.error('Undo failed.');
@@ -566,6 +573,7 @@ export default function HodTimetable() {
         {undoStack.current.length > 0 && (
           <button
             onClick={handleUndo}
+            disabled={saving}
             disabled={saving}
             style={{
               height: 32,

@@ -88,6 +88,7 @@ export const timetableApi = {
   list: (params) => api.get('/timetable/', { params }),
   getByTeacher: (teacherId) => api.get(`/timetable/teacher/${teacherId}`),
   getByClass: (classId) => api.get(`/timetable/class/${classId}`),
+  updateSlot: (id, data) => api.patch(`/timetable/slot/${id}`, data),
   createSlot: (data) => api.post('/timetable/slot', data),
   upload: (slots) => api.post('/timetable/', { slots }),
   deleteSlot: (id) => api.delete(`/timetable/${id}`),

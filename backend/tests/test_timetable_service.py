@@ -3,9 +3,9 @@ import pytest
 from fastapi import HTTPException
 
 from app.services.timetable_service import (
-    create_slot, bulk_upload, get_by_teacher, get_by_class, delete_slot,
+    create_slot, update_slot, bulk_upload, get_by_teacher, get_by_class, delete_slot,
 )
-from app.schemas.timetable import TimetableSlotCreate
+from app.schemas.timetable import TimetableSlotCreate, TimetableSlotUpdate
 from tests.conftest import (
     create_department, create_subject, create_class, create_room,
     create_timetable_slot, _make_user,
@@ -72,6 +72,33 @@ class TestCreateSlot:
         assert slot2.teacher_id == teacher2.id
         assert slot2.class_id == cls.id
 
+
+
+class TestUpdateSlot:
+    def test_omitted_and_explicit_null(self, db_session):
+        _, subject, cls, room, teacher = _setup(db_session)
+        slot = create_timetable_slot(db_session, teacher.id, subject.id, cls.id, room_id=room.id)
+        slot_id = slot.id
+        update_slot(slot_id, TimetableSlotUpdate(period_number=2), db_session)
+        db_session.refresh(slot)
+        assert (slot.subject_id, slot.room_id) == (subject.id, room.id)
+        update_slot(slot_id, TimetableSlotUpdate(room_id=None), db_session)
+        db_session.refresh(slot)
+        assert (slot.subject_id, slot.room_id) == (subject.id, None)
+        update_slot(slot_id, TimetableSlotUpdate(subject_id=None), db_session)
+        db_session.refresh(slot)
+        assert (slot.id, slot.period_number, slot.subject_id, slot.room_id) == (slot_id, 2, None, None)
+
+    def test_rejected_edit_keeps_original(self, db_session):
+        _, subject, cls, room, teacher = _setup(db_session)
+        slot = create_timetable_slot(db_session, teacher.id, subject.id, cls.id, room_id=room.id)
+        create_timetable_slot(db_session, teacher.id, subject.id, cls.id, room_id=room.id, period_number=2)
+        slot_id = slot.id
+        with pytest.raises(HTTPException) as exc:
+            update_slot(slot_id, TimetableSlotUpdate(period_number=2, room_id=None, subject_id=None), db_session)
+        assert exc.value.status_code == 409
+        db_session.refresh(slot)
+        assert (slot.id, slot.period_number, slot.subject_id, slot.room_id) == (slot_id, 1, subject.id, room.id)
 
 
 class TestBulkUpload:
