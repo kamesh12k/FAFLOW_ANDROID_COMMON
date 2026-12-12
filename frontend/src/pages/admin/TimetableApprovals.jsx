@@ -296,7 +296,7 @@ export default function TimetableApprovals() {
                         {s?.code && <p className="text-[11px] text-gray-400 font-mono">{s.code}</p>}
                       </td>
                       <td className="px-4 py-3.5">
-                        <span className="font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded text-xs">
+                        <span className="font-semibold text-stone-800 bg-stone-100 px-2 py-0.5 rounded text-xs">
                           Day Order {item.day_order} · Period {item.period_number}
                         </span>
                         <p className="text-[11px] text-gray-400 mt-0.5">
