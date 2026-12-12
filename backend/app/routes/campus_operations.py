@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from datetime import date, timedelta
 
 from app.database import get_db
-from app.core.dependencies import require_admin, require_super_admin, require_teacher, get_current_user, get_tenant_department_id, require_admin_or_principal
+from app.core.dependencies import require_admin, require_super_admin, require_teacher, get_current_user, get_tenant_department_id, require_admin_or_principal, _effective_role
 from app.models.user import User, Role
 from app.models.department import Department
 from app.models.leave import LeaveRequest, LeaveStatus, AlterAssignment, AssignmentType
@@ -27,9 +27,9 @@ def get_cross_department_substitutions(admin: User = Depends(require_admin), db:
 
 
 @router.put("/cross-department-substitutions")
-def set_cross_department_substitutions(enabled: bool, admin: User = Depends(require_super_admin), db: Session = Depends(get_db), tenant_department_id: int | None = Depends(get_tenant_department_id)):
+def set_cross_department_substitutions(enabled: bool, request: Request, admin: User = Depends(require_super_admin), db: Session = Depends(get_db), tenant_department_id: int | None = Depends(get_tenant_department_id)):
     dept_id = tenant_department_id if tenant_department_id is not None else admin.department_id
-    if dept_id is None and not admin.is_system_admin:
+    if dept_id is None and _effective_role(request, admin) != "SYSTEM_ADMIN":
         raise HTTPException(400, "A department context is required")
     set_setting(db, "cross_department_substitutions_enabled", "true" if enabled else "false", dept_id)
     log_audit_event(db, admin.id, "substitution.cross_department_policy_changed", "system_setting", None, {"enabled": enabled, "department_id": dept_id})
@@ -59,6 +59,7 @@ def get_mode(
 @router.put("/mode", response_model=CampusOperationsModeOut)
 def set_mode(
     data: CampusOperationsModeSet,
+    request: Request,
     admin: User = Depends(require_admin_or_principal),
     db: Session = Depends(get_db),
     tenant_department_id: int | None = Depends(get_tenant_department_id),
@@ -66,8 +67,9 @@ def set_mode(
     """Switching modes or overriding them system-wide.
     Only the Principal and System Admin have rights to change the campus mode.
     When changed, it applies campus-wide so everyone has the same mode."""
-    is_sys_admin = admin.is_system_admin
-    is_principal = admin.role == Role.principal
+    eff = _effective_role(request, admin)
+    is_sys_admin = eff == "SYSTEM_ADMIN"
+    is_principal = eff == "PRINCIPAL"
 
     if not (is_sys_admin or is_principal):
         raise HTTPException(
@@ -120,6 +122,7 @@ def update_my_preferences(
 @router.get("/preferences/{teacher_id}", response_model=SubstitutionPreferenceOut)
 def get_teacher_preferences(
     teacher_id: int,
+    request: Request,
     _admin: User = Depends(require_admin_or_principal),
     db: Session = Depends(get_db),
     tenant_department_id: int | None = Depends(get_tenant_department_id),
@@ -127,7 +130,7 @@ def get_teacher_preferences(
     """Admin or Principal view of any teacher's preferences — read-only; a teacher's
     own preferences belong to them, admins/principals can see but not edit them
     here."""
-    if _admin.role not in (Role.system_admin, Role.principal) and tenant_department_id is not None:
+    if _effective_role(request, _admin) not in ("SYSTEM_ADMIN", "PRINCIPAL") and tenant_department_id is not None:
         teacher = db.query(User).filter(User.id == teacher_id).first()
         if not teacher or teacher.department_id != tenant_department_id:
             raise HTTPException(status_code=403, detail="Access denied: teacher belongs to another department")
@@ -136,10 +139,11 @@ def get_teacher_preferences(
 
 @router.get("/system-analytics", response_model=SystemAnalyticsOut)
 def get_system_analytics(
+    request: Request,
     super_admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ):
-    if not super_admin.is_system_admin:
+    if _effective_role(request, super_admin) != "SYSTEM_ADMIN":
         raise HTTPException(status_code=403, detail="Only System Admin can access system analytics")
         
     total_depts = db.query(Department).count()
@@ -241,10 +245,11 @@ def get_system_analytics(
 @router.post("/dry-run", response_model=DryRunResponse)
 def run_dry_run(
     data: DryRunRequest,
+    request: Request,
     super_admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ):
-    if not super_admin.is_system_admin:
+    if _effective_role(request, super_admin) != "SYSTEM_ADMIN":
         raise HTTPException(status_code=403, detail="Only System Admin can run simulations")
     res = substitution_service.run_dry_run_simulation(db, data.start_date, data.end_date, data.department_id)
     return res
@@ -253,10 +258,11 @@ def run_dry_run(
 @router.post("/bulk-config")
 def bulk_config(
     data: BulkConfigSet,
+    request: Request,
     super_admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ):
-    if not super_admin.is_system_admin:
+    if _effective_role(request, super_admin) != "SYSTEM_ADMIN":
         raise HTTPException(status_code=403, detail="Only System Admin can bulk configure departments")
         
     for dept_id in data.department_ids:

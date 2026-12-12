@@ -9,7 +9,6 @@ from app.models.class_ import Class
 from app.models.campus_structure import CampusBlock, CampusFloor
 from app.models.room import Room, RoomType
 from app.models.campus_duty import CampusDuty, DutyType, DutyStatus
-from app.models.staff_attendance import StaffAttendanceRecord
 from app.services.campus_structure_service import CampusStructureService
 from app.services.campus_duty_service import CampusDutyService
 from app.schemas.campus_structure import (
@@ -434,20 +433,6 @@ def test_exam_duty_room_double_booking_and_proximity(db: Session, structure_setu
     assert "already booked" in str(exc.value).lower()
 
     # 4. Candidate Ranking with Structural Proximity
-    # Mark CS Faculty Dr. Rao checked in on duty_date
-    att = db.query(StaffAttendanceRecord).filter(
-        StaffAttendanceRecord.user_id == structure_setup["teacher"].id,
-        StaffAttendanceRecord.attendance_date == duty_date
-    ).first()
-    if not att:
-        att = StaffAttendanceRecord(
-            user_id=structure_setup["teacher"].id,
-            attendance_date=duty_date,
-            check_in_time=datetime(2026, 10, 15, 9, 0)
-        )
-        db.add(att)
-        db.commit()
-
     candidates_resp = CampusDutyService.evaluate_candidates(db, duty.id)
     assert candidates_resp.duty_id == duty.id
     cs_candidate = next((c for c in candidates_resp.candidates if c.teacher_id == structure_setup["teacher"].id), None)

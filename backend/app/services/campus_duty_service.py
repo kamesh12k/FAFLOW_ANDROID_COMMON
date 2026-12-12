@@ -13,7 +13,6 @@ from app.models.campus_duty import (
     DutyType, DutyStatus, AssignmentStatus
 )
 from app.models.room import Room
-from app.models.staff_attendance import StaffAttendanceRecord
 from app.models.leave import LeaveRequest, LeaveStatus, AlterAssignment
 from app.models.timetable import TimetableSlot
 from app.models.day_order_calendar import CalendarDay, DayOrderCalendar
@@ -61,9 +60,16 @@ class CampusDutyService:
 
     @staticmethod
     def ensure_default_break_periods(db: Session, department_id: Optional[int] = None):
-        """Seeds standard break periods if none exist."""
-        existing = db.query(DutyBreakPeriod).count()
-        if existing > 0:
+        """Seeds standard break periods if none exist, or reactivates them if all existing are inactive."""
+        active_count = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).count()
+        if active_count > 0:
+            return
+
+        inactive_periods = db.query(DutyBreakPeriod).all()
+        if inactive_periods:
+            for bp in inactive_periods:
+                bp.is_active = True
+            db.commit()
             return
 
         defaults = [
@@ -125,7 +131,7 @@ class CampusDutyService:
 
     @staticmethod
     def ensure_default_campus_areas(db: Session, department_id: Optional[int] = None):
-        """Seeds standard campus areas if none exist."""
+        """Seeds standard campus areas if none exist and no campus blocks exist."""
         existing = db.query(CampusArea).count()
         if existing > 0:
             return
@@ -171,15 +177,108 @@ class CampusDutyService:
         db.add_all(defaults)
         db.commit()
 
+    @staticmethod
+    def sync_campus_areas_with_structure(db: Session) -> List[CampusArea]:
+        """Synchronizes CampusArea records directly with configured CampusBlock and CampusFloor records.
+        - Generates dynamic CampusArea records for every active block and floor (e.g. B BLOCK, Ground Floor, etc.)
+        - Purges stale dummy seed records (Main Block, Science Block, EX-101) when those blocks do not exist.
+        - Purges orphaned CampusArea records whose block was deleted.
+        """
+        from app.models.campus_structure import CampusBlock, CampusFloor
+
+        active_blocks = db.query(CampusBlock).filter(CampusBlock.is_active == True).all()
+
+        if active_blocks:
+            active_block_ids = {b.id for b in active_blocks}
+            active_block_names = {b.name.strip().lower() for b in active_blocks}
+            active_block_codes = {b.code.strip().upper() for b in active_blocks if b.code}
+
+            # 1. Clean up obsolete dummy seed areas if those blocks do not actually exist
+            dummy_codes = {"MB-GF", "MB-1F", "SB-QD", "EX-101"}
+            stale_areas = db.query(CampusArea).filter(
+                or_(
+                    CampusArea.code.in_(dummy_codes),
+                    and_(
+                        CampusArea.block_id != None,
+                        ~CampusArea.block_id.in_(active_block_ids)
+                    )
+                )
+            ).all()
+
+            for sa in stale_areas:
+                b_name = (sa.building_or_block or "").strip().lower()
+                if b_name not in active_block_names or sa.code in dummy_codes:
+                    db.query(CampusDuty).filter(CampusDuty.area_id == sa.id).update({"area_id": None}, synchronize_session=False)
+                    db.delete(sa)
+
+            # 2. For each active block, ensure general block area & floor areas exist
+            for blk in active_blocks:
+                blk_code = f"BLK_{blk.code}".upper()
+                existing_blk_area = db.query(CampusArea).filter(
+                    or_(CampusArea.code == blk_code, and_(CampusArea.block_id == blk.id, CampusArea.floor_id == None))
+                ).first()
+                if not existing_blk_area:
+                    db.add(CampusArea(
+                        name=f"{blk.name} (General / Campus)",
+                        code=blk_code,
+                        duty_type=DutyType.DISCIPLINE_DUTY.value,
+                        block_id=blk.id,
+                        building_or_block=blk.name,
+                        department_id=blk.department_id,
+                        required_teachers=2,
+                        is_active=True
+                    ))
+                else:
+                    existing_blk_area.block_id = blk.id
+                    existing_blk_area.building_or_block = blk.name
+                    if not existing_blk_area.code:
+                        existing_blk_area.code = blk_code
+
+                # Floor areas (Wing areas)
+                floors = db.query(CampusFloor).filter(CampusFloor.block_id == blk.id, CampusFloor.is_active == True).all()
+                for fl in floors:
+                    wing_code = f"WING_{blk.code}_{fl.floor_number}".upper()
+                    existing_floor_area = db.query(CampusArea).filter(
+                        or_(CampusArea.code == wing_code, and_(CampusArea.block_id == blk.id, CampusArea.floor_id == fl.id))
+                    ).first()
+                    if not existing_floor_area:
+                        db.add(CampusArea(
+                            name=f"{blk.name} - {fl.floor_name}",
+                            code=wing_code,
+                            duty_type=DutyType.WING_DUTY.value,
+                            block_id=blk.id,
+                            floor_id=fl.id,
+                            building_or_block=blk.name,
+                            floor=fl.floor_name,
+                            department_id=blk.department_id,
+                            required_teachers=1,
+                            is_active=True
+                        ))
+                    else:
+                        existing_floor_area.block_id = blk.id
+                        existing_floor_area.floor_id = fl.id
+                        existing_floor_area.building_or_block = blk.name
+                        existing_floor_area.floor = fl.floor_name
+                        existing_floor_area.name = f"{blk.name} - {fl.floor_name}"
+                        existing_floor_area.code = wing_code
+
+            db.commit()
+        else:
+            # Fallback if no blocks configured at all
+            CampusDutyService.ensure_default_campus_areas(db)
+
+        return db.query(CampusArea).filter(CampusArea.is_active == True).order_by(CampusArea.name).all()
+
     # ── Campus Area CRUD ─────────────────────────────────────────────────────
 
     @staticmethod
     def list_areas(db: Session, is_active_only: bool = True) -> List[CampusArea]:
-        CampusDutyService.ensure_default_campus_areas(db)
+        CampusDutyService.sync_campus_areas_with_structure(db)
         q = db.query(CampusArea)
         if is_active_only:
             q = q.filter(CampusArea.is_active == True)
         return q.order_by(CampusArea.name).all()
+
 
     @staticmethod
     def create_area(db: Session, data: CampusAreaCreate, user_id: Optional[int] = None) -> CampusArea:
@@ -326,29 +425,16 @@ class CampusDutyService:
 
             for assignment in active_assignments:
                 teacher = assignment.teacher
-                # Check if teacher has checked in today
-                att = db.query(StaffAttendanceRecord).filter(
-                    StaffAttendanceRecord.user_id == teacher.id,
-                    StaffAttendanceRecord.attendance_date == t_date
+                on_leave = db.query(LeaveRequest).filter(
+                    LeaveRequest.teacher_id == teacher.id,
+                    LeaveRequest.date == t_date,
+                    LeaveRequest.status == LeaveStatus.approved
                 ).first()
-
-                if att and att.check_in_time is not None and att.check_out_time is None:
-                    # Teacher is present and still on campus — no replacement needed
+                if not on_leave:
+                    # Teacher is not on approved leave — no replacement needed
                     continue
 
-                # Teacher is absent or unavailable — determine specific reason
-                if att and att.check_out_time is not None:
-                    reason = f"Auto: Checked out early at {att.check_out_time.strftime('%H:%M')}"
-                else:
-                    on_leave = db.query(LeaveRequest).filter(
-                        LeaveRequest.teacher_id == teacher.id,
-                        LeaveRequest.date == t_date,
-                        LeaveRequest.status == LeaveStatus.approved
-                    ).first()
-                    if on_leave:
-                        reason = f"Auto: On approved leave today ({on_leave.reason or 'Leave'})"
-                    else:
-                        reason = f"Auto: Not checked in by {effective_cutoff.strftime('%H:%M')}"
+                reason = f"Auto: On approved leave today ({on_leave.reason or 'Leave'})"
                 old_teacher_name = teacher.name or teacher.username
 
                 assignment.status = AssignmentStatus.REPLACED
@@ -479,6 +565,12 @@ class CampusDutyService:
         CampusDutyService.ensure_default_break_periods(db)
         day_order = CampusDutyService.get_day_order_for_date(db, target_date)
         break_periods = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).all()
+        if not break_periods:
+            all_bps = db.query(DutyBreakPeriod).all()
+            for bp in all_bps:
+                bp.is_active = True
+            db.commit()
+            break_periods = db.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).all()
 
         from app.models.campus_structure import CampusBlock
         blocks_q = db.query(CampusBlock).filter(CampusBlock.is_active == True)
@@ -495,7 +587,7 @@ class CampusDutyService:
                 primary_dept_id = block.department_id or (next(iter(block_depts)) if block_depts else department_id)
 
                 for bp in break_periods:
-                    if day_order is not None:
+                    if day_order is not None and bp.applicable_day_orders:
                         orders = [int(x.strip()) for x in bp.applicable_day_orders.split(",") if x.strip().isdigit()]
                         if orders and day_order not in orders:
                             continue
@@ -565,7 +657,7 @@ class CampusDutyService:
         else:
             # Fallback if campus has no blocks configured yet (preserves backward compatibility and unit tests)
             for bp in break_periods:
-                if day_order is not None:
+                if day_order is not None and bp.applicable_day_orders:
                     orders = [int(x.strip()) for x in bp.applicable_day_orders.split(",") if x.strip().isdigit()]
                     if orders and day_order not in orders:
                         continue
@@ -607,21 +699,28 @@ class CampusDutyService:
                     existing.day_order = day_order
                     created_duties.append(existing)
 
-        if created_duties:
+        # Always commit — even if no new duties were created, we may have
+        # updated existing ones (status, required_teachers, break_period_id etc.)
+        try:
             db.commit()
-            for d in created_duties:
-                db.refresh(d)
-                if auto_assign and not d.is_locked:
-                    CampusDutyService.auto_assign_duty(db, d.id, user_id=user_id)
+        except Exception as e:
+            db.rollback()
+            logger.error("generate_discipline_duties commit failed: %s", e)
+            raise
 
-            CampusDutyService._log_audit(db, user_id, "DISCIPLINE_DUTIES_GENERATED", {
-                "date": str(target_date),
-                "count": len(created_duties),
-                "block_id": block_id,
-                "required_teachers": required_teachers,
-                "auto_assign": auto_assign,
-                "day_order": day_order
-            })
+        for d in created_duties:
+            db.refresh(d)
+            if auto_assign and not d.is_locked:
+                CampusDutyService.auto_assign_duty(db, d.id, user_id=user_id)
+
+        CampusDutyService._log_audit(db, user_id, "DISCIPLINE_DUTIES_GENERATED", {
+            "date": str(target_date),
+            "count": len(created_duties),
+            "block_id": block_id,
+            "required_teachers": required_teachers,
+            "auto_assign": auto_assign,
+            "day_order": day_order
+        })
 
         q = db.query(CampusDuty).filter(
             CampusDuty.duty_date == target_date,
@@ -1045,30 +1144,21 @@ class CampusDutyService:
             reasons: List[str] = []
             score = 100.0
 
-            # 1. Attendance Check (Authoritative presence if duty is today)
+            # 1. Availability Check (based on approved leave if duty is today)
             present_today = True
             if duty.duty_date == date.today():
-                att_record = db.query(StaffAttendanceRecord).filter(
-                    StaffAttendanceRecord.user_id == t.id,
-                    StaffAttendanceRecord.attendance_date == duty.duty_date
+                on_leave_today = db.query(LeaveRequest).filter(
+                    LeaveRequest.teacher_id == t.id,
+                    LeaveRequest.date == duty.duty_date,
+                    LeaveRequest.status == LeaveStatus.approved
                 ).first()
-                if not att_record or att_record.check_in_time is None:
-                    present_today = False
-                    if require_checked_in:
-                        is_eligible = False
-                        exclusion_reason = "Teacher has not checked in today"
-                    else:
-                        # Faculty can still be chosen initially!
-                        # If absent at duty cutoff, autonomous scheduler will auto-replace them.
-                        score -= 10.0
-                        reasons.append("Pending check-in (Auto-swaps if absent)")
-                elif att_record.check_out_time is not None:
+                if on_leave_today:
                     present_today = False
                     is_eligible = False
-                    exclusion_reason = "Teacher has already checked out"
+                    exclusion_reason = "Teacher is on approved leave today"
                 else:
                     present_today = True
-                    reasons.append("Present & Checked in today")
+                    reasons.append("Available today (not on leave)")
             else:
                 reasons.append("Scheduled date")
 
@@ -1365,10 +1455,10 @@ class CampusDutyService:
 
     @staticmethod
     def auto_assign_all_for_date(db: Session, target_date: date, department_id: Optional[int] = None, user_id: Optional[int] = None) -> Dict[str, Any]:
-        duties = db.query(CampusDuty).filter(
-            CampusDuty.duty_date == target_date,
-            or_(CampusDuty.department_id == department_id, CampusDuty.department_id == None)
-        ).all()
+        q = db.query(CampusDuty).filter(CampusDuty.duty_date == target_date)
+        if department_id is not None:
+            q = q.filter(or_(CampusDuty.department_id == department_id, CampusDuty.department_id == None))
+        duties = q.all()
 
         total_duties = len(duties)
         total_assigned = 0
@@ -1494,7 +1584,7 @@ class CampusDutyService:
 
             if activate_discipline:
                 discipline_duties = CampusDutyService.generate_discipline_duties(
-                    db, target_date=d_date, department_id=None, user_id=user_id
+                    db, target_date=d_date, department_id=None, user_id=user_id, auto_assign=True
                 )
 
             if activate_wing:

@@ -5,15 +5,17 @@ Institutions, Feature Entitlements, Biometric Policy, Plans, System Audit Log
 from __future__ import annotations
 
 import enum
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Enum, ForeignKey, Integer, String, Text,
-    func, UniqueConstraint,
+    func, UniqueConstraint, text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 # ---------------------------------------------------------------------------
@@ -30,19 +32,12 @@ class PlanTier(str, enum.Enum):
 
 class FeatureKey(str, enum.Enum):
     ATTENDANCE = "ATTENDANCE"
-    GEOFENCING = "GEOFENCING"
-    FACE_DETECTION = "FACE_DETECTION"
-    FACE_ENROLLMENT = "FACE_ENROLLMENT"
-    FACE_UPDATE = "FACE_UPDATE"
-    BIOMETRIC_ATTENDANCE = "BIOMETRIC_ATTENDANCE"
-    LIVENESS = "LIVENESS"
     OFFLINE_SYNC = "OFFLINE_SYNC"
     SUPERVISOR_DASHBOARD = "SUPERVISOR_DASHBOARD"
     REPORTS = "REPORTS"
     ADVANCED_ANALYTICS = "ADVANCED_ANALYTICS"
     API_ACCESS = "API_ACCESS"
     MULTI_CAMPUS = "MULTI_CAMPUS"
-    ADVANCED_GEOFENCING = "ADVANCED_GEOFENCING"
 
 
 class FeatureStatus(str, enum.Enum):
@@ -61,17 +56,6 @@ class InstitutionStatus(str, enum.Enum):
 
 
 class SystemAuditAction(str, enum.Enum):
-    SYSTEM_GEOFENCE_CREATED = "SYSTEM_GEOFENCE_CREATED"
-    SYSTEM_GEOFENCE_UPDATED = "SYSTEM_GEOFENCE_UPDATED"
-    SYSTEM_GEOFENCE_DELETED = "SYSTEM_GEOFENCE_DELETED"
-    SYSTEM_GEOFENCE_ENABLED = "SYSTEM_GEOFENCE_ENABLED"
-    SYSTEM_GEOFENCE_DISABLED = "SYSTEM_GEOFENCE_DISABLED"
-    FACE_ENROLLMENT_ENABLED = "FACE_ENROLLMENT_ENABLED"
-    FACE_ENROLLMENT_DISABLED = "FACE_ENROLLMENT_DISABLED"
-    FACE_UPDATE_ENABLED = "FACE_UPDATE_ENABLED"
-    FACE_UPDATE_DISABLED = "FACE_UPDATE_DISABLED"
-    FACE_REENROLLMENT_ENABLED = "FACE_REENROLLMENT_ENABLED"
-    FACE_REENROLLMENT_DISABLED = "FACE_REENROLLMENT_DISABLED"
     FEATURE_ENABLED = "FEATURE_ENABLED"
     FEATURE_DISABLED = "FEATURE_DISABLED"
     FEATURE_LOCKED = "FEATURE_LOCKED"
@@ -93,6 +77,7 @@ class Institution(Base):
     __tablename__ = "institutions"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(UUID(as_uuid=True), nullable=False, unique=True, default=uuid.uuid4, index=True)
     name = Column(String(200), nullable=False, unique=True)
     short_code = Column(String(20), nullable=False, unique=True)
     contact_email = Column(String(150), nullable=True)
@@ -114,7 +99,6 @@ class Institution(Base):
     created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     feature_entitlements = relationship("FeatureEntitlement", back_populates="institution", cascade="all, delete-orphan")
-    biometric_policy = relationship("BiometricPolicy", back_populates="institution", uselist=False, cascade="all, delete-orphan")
     system_audit_logs = relationship("SystemAuditLog", back_populates="institution", cascade="all, delete-orphan")
 
 
@@ -148,6 +132,13 @@ class FeatureEntitlement(Base):
     __tablename__ = "feature_entitlements"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     institution_id = Column(Integer, ForeignKey("institutions.id", ondelete="CASCADE"), nullable=False, index=True)
     feature_key = Column(
         Enum(FeatureKey, name="feature_key", create_type=False),
@@ -173,29 +164,6 @@ class FeatureEntitlement(Base):
 
 
 # ---------------------------------------------------------------------------
-# Biometric Policy (per Institution)
-# ---------------------------------------------------------------------------
-
-class BiometricPolicy(Base):
-    """Institution-scoped biometric and face enrollment policy."""
-    __tablename__ = "biometric_policies"
-
-    id = Column(Integer, primary_key=True, index=True)
-    institution_id = Column(Integer, ForeignKey("institutions.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
-
-    allow_face_enrollment = Column(Boolean, default=True, nullable=False)
-    allow_face_enrollment_update = Column(Boolean, default=True, nullable=False)
-    allow_face_reenrollment = Column(Boolean, default=False, nullable=False)
-    require_admin_approval_for_enrollment = Column(Boolean, default=False, nullable=False)
-    require_admin_approval_for_update = Column(Boolean, default=False, nullable=False)
-
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-    updated_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-
-    institution = relationship("Institution", back_populates="biometric_policy")
-
-
-# ---------------------------------------------------------------------------
 # Immutable System Audit Log
 # ---------------------------------------------------------------------------
 
@@ -204,6 +172,13 @@ class SystemAuditLog(Base):
     __tablename__ = "system_audit_logs"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     event_id = Column(String(36), nullable=False, unique=True, index=True)  # UUID
     timestamp = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     system_admin_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)

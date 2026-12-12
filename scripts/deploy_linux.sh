@@ -112,14 +112,9 @@ EOF
     chown faflow:faflow "$APP_DIR/backend/.env"
 fi
 
-log_info "[8/12] Initializing database schema & migrations..."
-cd "$APP_DIR"
-sudo -u faflow backend/venv/bin/python3 -c "
-from app.database import Base, engine
-import app.models
-Base.metadata.create_all(bind=engine)
-print('  Database tables successfully verified.')
-" || log_warn "Database initialization completed with warnings."
+log_info "[8/12] Initializing database schema & migrations via Alembic..."
+cd "$APP_DIR/backend"
+sudo -u faflow "$APP_DIR/backend/venv/bin/alembic" upgrade head || log_warn "Alembic migrations completed with warnings."
 
 # Restore corrected backup if present and DB empty
 if [ -f "$APP_DIR/FAFLOW_CORRECTED_BACKUP_2026-09-19.json" ]; then

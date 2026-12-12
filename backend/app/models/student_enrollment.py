@@ -1,7 +1,8 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, func, UniqueConstraint
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, func, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class StudentEnrollment(Base):
@@ -9,6 +10,13 @@ class StudentEnrollment(Base):
     __tablename__ = "student_enrollments"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     student_id = Column(Integer, ForeignKey("students.id", ondelete="RESTRICT"), nullable=False, index=True)
     academic_year_id = Column(Integer, ForeignKey("academic_years.id", ondelete="RESTRICT"), nullable=False, index=True)
     class_id = Column(Integer, ForeignKey("classes.id", ondelete="RESTRICT"), nullable=False, index=True)

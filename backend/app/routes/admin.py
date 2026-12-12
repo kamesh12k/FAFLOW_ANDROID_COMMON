@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from io import BytesIO
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import get_current_user, require_admin, require_super_admin, require_system_admin, get_tenant_department_id
+from app.core.dependencies import get_current_user, require_admin, require_super_admin, require_system_admin, get_tenant_department_id, _effective_role
 from app.core.security import verify_password
 from app.models.user import User, Role
 from app.models.leave import LeaveRequest
@@ -113,6 +113,7 @@ def get_audit_logs(
 @router.post("/factory-reset", response_model=FactoryResetResponse)
 def factory_reset(
     data: FactoryResetRequest,
+    request: Request,
     super_admin: User = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ):
@@ -122,7 +123,7 @@ def factory_reset(
     if not verify_password(data.password, super_admin.password_hash):
         raise HTTPException(status_code=400, detail="Incorrect password")
 
-    if super_admin.role == Role.system_admin:
+    if _effective_role(request, super_admin) == "SYSTEM_ADMIN":
         result = factory_reset_service.perform_factory_reset(db, super_admin)
     else:
         result = factory_reset_service.perform_department_reset(db, super_admin, super_admin.department_id)

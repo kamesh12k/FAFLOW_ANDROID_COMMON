@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, or_, and_
 from fastapi import HTTPException, status
 
+from app.core.security import effective_department_id, effective_user_role
 from app.models.student import Student
 from app.models.student_attendance import (
     AttendanceSession, StudentAttendance, AttendanceCorrectionAudit,
@@ -15,7 +16,7 @@ from app.models.student_attendance import (
 from app.models.class_ import Class
 from app.models.subject import Subject
 from app.models.department import Department
-from app.models.user import User, Role
+from app.models.user import User, Role, AdminLevel
 from app.models.timetable import TimetableSlot
 from app.models.leave import LeaveRequest, AlterAssignment, LeaveStatus
 from app.models.day_order_calendar import CalendarDay, DayType, BLOCKING_DAY_TYPES
@@ -428,7 +429,8 @@ class StudentAttendanceService:
         db: Session,
         session_id: int,
         current_user: User,
-        data: SubmitAttendanceRequest
+        data: SubmitAttendanceRequest,
+        active_role: Optional[str] = None,
     ) -> AttendanceSessionOut:
         session = db.query(AttendanceSession).filter(AttendanceSession.id == session_id).first()
         if not session:
@@ -450,7 +452,8 @@ class StudentAttendanceService:
             current_user=current_user,
             data=data,
             is_emergency=(session.attendance_type == AttendanceType.emergency),
-            subject_id=session.subject_id
+            subject_id=session.subject_id,
+            active_role=active_role,
         )
 
     @staticmethod
@@ -460,7 +463,8 @@ class StudentAttendanceService:
         data: SubmitAttendanceRequest,
         is_emergency: bool = False,
         subject_id: Optional[int] = None,
-        notes: Optional[str] = None
+        notes: Optional[str] = None,
+        active_role: Optional[str] = None,
     ) -> AttendanceSessionOut:
         # 1. Idempotency Check
         if data.idempotency_key:
@@ -542,6 +546,21 @@ class StudentAttendanceService:
         day_order = cal_day.day_order if cal_day else None
 
         # 5. Determine Attendance Type & Scheduled Teacher
+        eff_role = effective_user_role(current_user, active_role)
+        actor_dept = effective_department_id(current_user)
+        is_institution_admin = eff_role in {"SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE"} or (
+            eff_role == "ADMIN"
+            and getattr(current_user, "role", None) == Role.admin
+            and getattr(current_user, "admin_level", None) == AdminLevel.super_admin
+            and actor_dept is None
+        )
+        is_scoped_admin = (
+            eff_role == "ADMIN"
+            and not is_institution_admin
+            and actor_dept is not None
+            and cls.department_id == actor_dept
+        )
+        is_admin_override = is_institution_admin or is_scoped_admin
         scheduled_teacher_id = None
         attendance_type = AttendanceType.normal
         substitution_id = data.substitution_id
@@ -611,7 +630,18 @@ class StudentAttendanceService:
                     if not subject_id:
                         subject_id = slot.subject_id
         else:
-            # Normal attendance: verify teacher has scheduled slot
+            # Normal attendance: verify department scope for ADMIN/HOD and scheduled timetable slot
+            if eff_role in {"ADMIN", "HOD"} and not is_institution_admin:
+                if actor_dept is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Department context is required for scoped ADMIN/HOD access.",
+                    )
+                if cls.department_id != actor_dept:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="You are not authorized to submit attendance for a class outside your department.",
+                    )
             if day_order:
                 slot = (
                     db.query(TimetableSlot)
@@ -628,7 +658,6 @@ class StudentAttendanceService:
                     if not subject_id:
                         subject_id = slot.subject_id
                 else:
-                    is_admin_override = current_user.role in {Role.system_admin, Role.admin, Role.principal, Role.governance}
                     if not is_admin_override:
                         raise HTTPException(
                             status_code=status.HTTP_403_FORBIDDEN,
@@ -694,7 +723,7 @@ class StudentAttendanceService:
 
         # Rule Change: Teachers can only take attendance AFTER class starts (now >= start_time).
         # Admin, Principal, and System Admin retain administrative override.
-        if current_user.role == Role.teacher:
+        if not is_admin_override:
             if att_date > date.today():
                 raise HTTPException(
                     status_code=400,
@@ -999,38 +1028,44 @@ class StudentAttendanceService:
         student_id: int,
         current_user: User,
         data: AttendanceCorrectionRequest,
-        as_of: Optional[datetime] = None
+        as_of: Optional[datetime] = None,
+        active_role: Optional[str] = None,
     ) -> AttendanceSessionOut:
         session = db.query(AttendanceSession).filter(AttendanceSession.id == session_id).first()
         if not session:
             raise HTTPException(status_code=404, detail="Attendance session not found")
 
         # Check authorization: actual teacher, class department HOD, or administrative override
-        from app.models.user import AdminLevel
-        is_super_admin = (
-            current_user.role in {Role.system_admin, Role.principal, Role.governance}
-            or (
-                current_user.role == Role.admin
-                and (
-                    getattr(current_user, "admin_level", None) == AdminLevel.super_admin
-                    or current_user.department_id is None
-                )
-            )
-        )
+        eff_role = effective_user_role(current_user, active_role)
+        eff_dept_id = effective_department_id(current_user)
         is_actual_teacher = (session.actual_teacher_id == current_user.id)
 
         cls = session.class_ or db.query(Class).filter(Class.id == session.class_id).first()
         class_dept_id = cls.department_id if cls else None
 
+        is_super_admin = (
+            eff_role in {"SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE"}
+            or (
+                eff_role == "ADMIN"
+                and getattr(current_user, "role", None) == Role.admin
+                and getattr(current_user, "admin_level", None) == AdminLevel.super_admin
+                and (
+                    eff_dept_id is None
+                    or (class_dept_id is not None and eff_dept_id == class_dept_id)
+                )
+            )
+        )
+
         is_class_hod = (
-            current_user.role == Role.admin
-            and current_user.department_id is not None
+            eff_role in {"ADMIN", "HOD"}
+            and not is_super_admin
+            and eff_dept_id is not None
             and class_dept_id is not None
-            and current_user.department_id == class_dept_id
+            and eff_dept_id == class_dept_id
         )
 
         if not is_super_admin and not is_actual_teacher and not is_class_hod:
-            if current_user.role == Role.admin and current_user.department_id is not None and current_user.department_id != class_dept_id:
+            if eff_role in {"ADMIN", "HOD"} and eff_dept_id is not None and eff_dept_id != class_dept_id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="You are not authorized to correct attendance for a class outside your department."
@@ -1106,7 +1141,8 @@ class StudentAttendanceService:
     def process_sync_batch(
         db: Session,
         current_user: User,
-        batch: OfflineSyncBatchRequest
+        batch: OfflineSyncBatchRequest,
+        active_role: Optional[str] = None,
     ) -> OfflineSyncBatchResponse:
         results: List[SyncOperationResult] = []
         synced = 0
@@ -1156,14 +1192,16 @@ class StudentAttendanceService:
                                 db=db,
                                 session_id=session_id,
                                 current_user=current_user,
-                                data=req
+                                data=req,
+                                active_role=active_role,
                             )
                         except HTTPException as he:
                             if he.status_code == 404:
                                 session_out = StudentAttendanceService.submit_attendance(
                                     db=db,
                                     current_user=current_user,
-                                    data=req
+                                    data=req,
+                                    active_role=active_role,
                                 )
                             elif he.status_code == 409:
                                 existing_sess = db.query(AttendanceSession).filter(AttendanceSession.id == session_id).first()
@@ -1178,7 +1216,8 @@ class StudentAttendanceService:
                             session_out = StudentAttendanceService.submit_attendance(
                                 db=db,
                                 current_user=current_user,
-                                data=req
+                                data=req,
+                                active_role=active_role,
                             )
                         except HTTPException as he:
                             if he.status_code == 409:
@@ -1258,7 +1297,7 @@ class StudentAttendanceService:
                         device_id=op.device_id
                     )
                     session_out = StudentAttendanceService.correct_student_attendance(
-                        db, session_id, student_id, current_user, corr_req
+                        db, session_id, student_id, current_user, corr_req, active_role=active_role
                     )
                     results.append(
                         SyncOperationResult(
@@ -1306,13 +1345,16 @@ class StudentAttendanceService:
         db: Session,
         current_user: User,
         target_date: date,
-        department_id: Optional[int] = None
+        department_id: Optional[int] = None,
+        active_role: Optional[str] = None,
     ) -> HodAttendanceOverviewOut:
         # Department scoping: if department_id passed and caller is privileged, honor it; else use caller's dept_id
-        if department_id and current_user.role in {Role.system_admin, Role.governance, Role.principal}:
+        eff_role = effective_user_role(current_user, active_role)
+        actor_dept = effective_department_id(current_user)
+        if department_id and eff_role in {"SYSTEM_ADMIN", "GOVERNANCE", "PRINCIPAL"}:
             dept_id = department_id
         else:
-            dept_id = current_user.department_id
+            dept_id = actor_dept
 
         cal_day = db.query(CalendarDay).filter(CalendarDay.date == target_date).first()
         day_order = cal_day.day_order if cal_day else None
@@ -1321,7 +1363,7 @@ class StudentAttendanceService:
         class_query = db.query(Class)
         if dept_id:
             class_query = class_query.filter(Class.department_id == dept_id)
-        elif current_user.role not in {Role.system_admin, Role.governance, Role.principal}:
+        elif eff_role not in {"SYSTEM_ADMIN", "GOVERNANCE", "PRINCIPAL"}:
             class_query = class_query.filter(Class.department_id == -1)
         classes = class_query.all()
         class_ids = [c.id for c in classes]
@@ -1585,7 +1627,10 @@ class StudentAttendanceService:
         is_blocked = cal_day.day_type in BLOCKING_DAY_TYPES if cal_day else False
         block_reason = (cal_day.day_type.value if hasattr(cal_day.day_type, 'value') else str(cal_day.day_type)) if is_blocked and cal_day else None
 
-        departments = db.query(Department).order_by(Department.name).all()
+        dept_query = db.query(Department)
+        if department_id is not None:
+            dept_query = dept_query.filter(Department.id == department_id)
+        departments = dept_query.order_by(Department.name).all()
         classes = db.query(Class).all()
         classes_by_dept: Dict[int, List[Class]] = {}
         for c in classes:
@@ -2502,7 +2547,8 @@ class StudentAttendanceService:
         session_id: int,
         student_id: int,
         current_user: User,
-        data: AdminAttendanceOverrideRequest
+        data: AdminAttendanceOverrideRequest,
+        active_role: Optional[str] = None,
     ) -> AttendanceSessionOut:
         corr_req = AttendanceCorrectionRequest(
             new_status=data.new_status,
@@ -2514,7 +2560,8 @@ class StudentAttendanceService:
             session_id=session_id,
             student_id=student_id,
             current_user=current_user,
-            data=corr_req
+            data=corr_req,
+            active_role=active_role,
         )
 
     @staticmethod
@@ -2528,7 +2575,7 @@ class StudentAttendanceService:
         writer = csv.writer(output)
 
         if report_type == "daily_summary":
-            overview = StudentAttendanceService.get_principal_overview(db, target_date)
+            overview = StudentAttendanceService.get_principal_overview(db, target_date, department_id=department_id)
             writer.writerow(["FAFLOW INSTITUTIONAL STUDENT ATTENDANCE REPORT"])
             writer.writerow(["Date", str(overview.date), "Day Order", str(overview.day_order or "N/A")])
             writer.writerow(["Overall Attendance %", f"{overview.overall_attendance_percentage}%"])
@@ -2568,7 +2615,9 @@ class StudentAttendanceService:
                 ])
 
         elif report_type == "absentees":
-            abs_data = StudentAttendanceService.get_live_absentees(db, User(role=Role.system_admin), target_date, department_id=department_id)
+            abs_data = StudentAttendanceService.get_live_absentees(
+                db, User(role=Role.system_admin), target_date, department_id=department_id, active_role="SYSTEM_ADMIN"
+            )
             writer.writerow(["CAMPUS LIVE ABSENTEE REPORT", f"Date: {target_date}"])
             writer.writerow(["Total Enrolled", abs_data.total_students_enrolled, "Total Absentees", abs_data.total_absentees])
             writer.writerow(["Full Day Absent", abs_data.full_day_absent_count, "Skipped Classes", abs_data.skipped_classes_count, "Late", abs_data.late_count])
@@ -2601,7 +2650,8 @@ class StudentAttendanceService:
         db: Session,
         current_user: User,
         target_date: date,
-        department_id: Optional[int] = None
+        department_id: Optional[int] = None,
+        active_role: Optional[str] = None,
     ) -> LiveAbsenteesOverviewOut:
         """
         Retrieves real-time day student absentees list.
@@ -2609,11 +2659,18 @@ class StudentAttendanceService:
         - System Admin / Principal: campus-wide or filtered by selected department.
         Identifies full-day absentees, students who skipped classes, and late arrivals.
         """
-        is_admin_privileged = current_user.role in {Role.system_admin, Role.governance, Role.principal} or not current_user.department_id
+        eff_role = effective_user_role(current_user, active_role)
+        actor_dept = effective_department_id(current_user)
+        is_admin_privileged = (
+            eff_role in {"SYSTEM_ADMIN", "GOVERNANCE", "PRINCIPAL"}
+            or (eff_role == "ADMIN" and getattr(current_user, "role", None) == Role.admin and actor_dept is None)
+        )
         if is_admin_privileged:
             dept_id = department_id
         else:
-            dept_id = current_user.department_id
+            dept_id = actor_dept
+            if dept_id is None:
+                dept_id = -1
 
         dept_name = None
         if dept_id:

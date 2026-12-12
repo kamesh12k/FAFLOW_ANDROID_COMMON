@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, Enum, Boolean, ForeignKey, DateTime, func, CheckConstraint
+from sqlalchemy import Column, Integer, String, Enum, Boolean, ForeignKey, DateTime, func, CheckConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class Role(str, enum.Enum):
@@ -14,6 +15,12 @@ class Role(str, enum.Enum):
     lab_staff = "lab_staff"
     non_teaching_staff = "non_teaching_staff"
     governance = "governance"
+    student = "student"
+    parent = "parent"
+    controller_of_exams = "controller_of_exams"
+    finance_officer = "finance_officer"
+    hod = "hod"
+    dean = "dean"
 
 
 
@@ -26,6 +33,13 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     name = Column(String(100), nullable=False)
 
     # Teachers authenticate with email; admins authenticate with username.
@@ -60,8 +74,6 @@ class User(Base):
     policy_accepted_at = Column(DateTime(timezone=True), nullable=True)
     onboarding_completed = Column(Boolean, default=False, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
-    has_face_enrolled = Column(Boolean, default=False, nullable=False)
-    face_enrolled_at = Column(DateTime(timezone=True), nullable=True)
     created_by_admin_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -80,17 +92,18 @@ class User(Base):
     __table_args__ = (
         CheckConstraint(
             "(role = 'teacher' AND email IS NOT NULL) OR "
-            "(role IN ('admin', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance') AND username IS NOT NULL)",
+            "(role IN ('admin', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance') AND username IS NOT NULL) OR "
+            "(role IN ('student', 'parent', 'controller_of_exams', 'finance_officer', 'hod', 'dean') AND (email IS NOT NULL OR username IS NOT NULL))",
             name="chk_user_identity",
         ),
         CheckConstraint(
             "(role = 'admin' AND admin_level IS NOT NULL) OR "
-            "(role IN ('teacher', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance') AND admin_level IS NULL)",
+            "(role IN ('teacher', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance', 'student', 'parent', 'controller_of_exams', 'finance_officer', 'hod', 'dean') AND admin_level IS NULL)",
             name="chk_admin_level",
         ),
         CheckConstraint(
             "(role IN ('admin', 'teacher') AND department_id IS NOT NULL) OR "
-            "(role IN ('manager', 'lab_staff', 'non_teaching_staff')) OR "
+            "(role IN ('manager', 'lab_staff', 'non_teaching_staff', 'student', 'parent', 'controller_of_exams', 'finance_officer', 'hod', 'dean')) OR "
             "(role IN ('system_admin', 'principal', 'governance') AND department_id IS NULL)",
             name="chk_user_department_role",
         ),

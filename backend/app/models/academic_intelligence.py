@@ -1,10 +1,11 @@
 import enum
 from sqlalchemy import (
-    Column, Integer, String, Date, DateTime, ForeignKey, Enum, Float, func
+    Column, Integer, String, Date, DateTime, ForeignKey, Enum, Float, func, text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class IntelligenceEventType(str, enum.Enum):
@@ -36,6 +37,13 @@ class AcademicIntelligenceEvent(Base):
     __tablename__ = "academic_intelligence_events"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     department_id = Column(Integer, ForeignKey("departments.id", ondelete="CASCADE"), nullable=False, index=True)
     class_id = Column(Integer, ForeignKey("classes.id", ondelete="CASCADE"), nullable=True, index=True)
     attendance_session_id = Column(Integer, ForeignKey("attendance_sessions.id", ondelete="SET NULL"), nullable=True, index=True)

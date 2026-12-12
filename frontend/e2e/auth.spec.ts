@@ -1,7 +1,7 @@
 /**
  * auth.spec.ts – E2E tests for FAFLOW authentication flows.
  *
- * STATUS: READY-TO-RUN (requires running backend + frontend dev server)
+ * STATUS: READY-TO-RUN (API responses are mocked)
  * Run: npx playwright test --config=playwright.config.ts e2e/auth.spec.ts
  *
  * The tests use API route interception so they don't need a real database.
@@ -49,14 +49,13 @@ test.describe('Authentication', () => {
   });
 
   test('successful login redirects away from login page', async ({ page }) => {
-    // Mock a successful login response with an access token matching backend Token schema
+    // Mock the session payload returned after a successful cookie-based login.
     await page.route('**/auth/login', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          access_token: 'mock-jwt-token',
-          token_type: 'bearer',
+          active_role: 'TEACHER',
           user: {
             id: 1,
             name: 'Test Teacher',

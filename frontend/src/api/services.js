@@ -7,6 +7,10 @@ export const publicSettingsApi = {
 export const authApi = {
   login: (data) => api.post('/auth/login', data),
   register: (data) => api.post('/auth/register', data),
+  refresh: () => api.post('/auth/refresh'),
+  logout: () => api.post('/auth/logout'),
+  me: () => api.get('/auth/me', { _skipAuthRedirect: true }),
+  switchRole: (data) => api.post('/auth/switch-role', data),
 }
 
 export const policyApi = {
@@ -158,6 +162,7 @@ export const roomsApi = {
   create: (data) => api.post('/rooms/', data),
   bulkCreate: (data) => api.post('/rooms/bulk', data),
   bulkAssign: (data) => api.post('/rooms/bulk-assign', data),
+  bulkDelete: (roomIds) => api.post('/rooms/bulk-delete', { room_ids: roomIds }),
   update: (id, data) => api.patch(`/rooms/${id}`, data),
   remove: (id) => api.delete(`/rooms/${id}`),
   availabilityDashboard: (dayOrder, periodNumber) =>
@@ -389,33 +394,6 @@ export const governanceApi = {
   assignSubstitute: (data) => api.post('/governance/assign-substitute', data),
 }
 
-export const geofencesApi = {
-  list: (isActive) => api.get('/geofences/', { params: isActive !== undefined ? { is_active: isActive } : {} }),
-  getActive: () => api.get('/geofences/active'),
-  get: (id) => api.get(`/geofences/${id}`),
-  create: (data) => api.post('/geofences/', data),
-  update: (id, data) => api.put(`/geofences/${id}`, data),
-  toggle: (id, isActive) => api.patch(`/geofences/${id}/toggle`, null, { params: { is_active: isActive } }),
-  delete: (id) => api.delete(`/geofences/${id}`),
-  testLocation: (data) => api.post('/geofences/test-location', data),
-}
-
-export const biometricsApi = {
-  listFaculty: (params) => api.get('/teachers/', { params }),
-  updateFaculty: (id, data) => api.put(`/teachers/${id}`, data),
-  resetBiometrics: (id) => api.post(`/teachers/${id}/biometrics/reset`),
-  enrollMyBiometrics: () => api.post('/teachers/me/biometrics/enroll'),
-  getAttendanceToday: () => api.get('/attendance/today'),
-}
-
-export const attendanceApi = {
-  checkIn: (data) => api.post('/attendance/check-in', data),
-  checkOut: (data) => api.post('/attendance/check-out', data),
-  getToday: () => api.get('/attendance/today'),
-  getMyHistory: (params) => api.get('/attendance/my', { params }),
-  getSupervisorLiveStatus: () => api.get('/attendance/admin/live-status'),
-  deleteRecord: (id) => api.delete(`/attendance/admin/record/${id}`),
-}
 export const studentAttendanceApi = {
   getTodaySchedule: (date) => api.get('/student-attendance/today', { params: date ? { target_date: date } : {} }),
   getClassRoster: (classId) => api.get(`/student-attendance/classes/${classId}/roster`),
@@ -530,6 +508,55 @@ export const campusDutiesApi = {
   getRules: () => api.get('/campus-duties/rules'),
   updateRules: (data) => api.put('/campus-duties/rules', data),
 }
+
+export const triggerBlobDownload = (blobData, filename, mimeType = 'text/csv;charset=utf-8;') => {
+  const blob = blobData instanceof Blob ? blobData : new Blob([blobData], { type: mimeType })
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
+
+export const dataImportService = {
+  getModules: () => api.get('/data-import/modules'),
+  getDependencyOrder: () => api.get('/data-import/dependency-order'),
+  getDashboard: () => api.get('/data-import/dashboard'),
+  getTemplateUrl: (moduleId, format = 'xlsx') =>
+    `/api/data-import/modules/${moduleId}/template?format=${format}`,
+  downloadTemplate: async (moduleId, format = 'xlsx') => {
+    const res = await api.get(`/data-import/modules/${moduleId}/template`, {
+      params: { format },
+      responseType: 'blob',
+    })
+    const mimeType = format === 'xlsx'
+      ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      : 'text/csv;charset=utf-8;'
+    triggerBlobDownload(res.data, `${moduleId}_template.${format}`, mimeType)
+  },
+  inspectFile: (formData) => api.post('/data-import/inspect', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  validateData: (formData) => api.post('/data-import/validate', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  executeImport: (formData) => api.post('/data-import/execute', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getBatches: (params) => api.get('/data-import/batches', { params }),
+  getBatchDetails: (batchUuid) => api.get(`/data-import/batches/${batchUuid}`),
+  getBatchRows: (batchUuid, params) => api.get(`/data-import/batches/${batchUuid}/rows`, { params }),
+  getReportUrl: (batchUuid, type = 'all') =>
+    `/api/data-import/batches/${batchUuid}/report?type=${type}`,
+  downloadReport: async (batchUuid, type = 'all') => {
+    const res = await api.get(`/data-import/batches/${batchUuid}/report`, {
+      params: { type },
+      responseType: 'blob',
+    })
+    triggerBlobDownload(res.data, `import_report_${batchUuid.slice(0, 8)}_${type}.csv`, 'text/csv;charset=utf-8;')
+  },
+  rollbackBatch: (batchUuid) => api.post(`/data-import/batches/${batchUuid}/rollback`),
+  getSavedMappings: (params) => api.get('/data-import/saved-mappings', { params }),
+  saveMapping: (data) => api.post('/data-import/saved-mappings', data),
+}
+
 
 
 

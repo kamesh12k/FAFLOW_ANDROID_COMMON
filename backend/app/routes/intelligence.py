@@ -1,20 +1,23 @@
 from datetime import date
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, Query, status, HTTPException
+from fastapi import APIRouter, Depends, Query, status, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import get_current_user
-from app.models.user import User, Role
+from app.core.dependencies import get_current_user, _effective_role
+from app.models.user import User, Role, AdminLevel
 from app.models.academic_intelligence import AcademicIntelligenceEvent, IntelligenceEventState
 from app.services.academic_intelligence_service import AcademicIntelligenceService
 
 router = APIRouter(prefix="/intelligence", tags=["Academic Intelligence"])
 
 
-def require_hod_or_principal(current_user: User = Depends(get_current_user)) -> User:
+def require_hod_or_principal(
+    current_user: User = Depends(get_current_user),
+    request: Request = None,
+) -> User:
     """Ensures caller has HOD, Manager, Principal, or Governance privileges."""
-    if current_user.role in (Role.principal, Role.system_admin, Role.governance, Role.admin, Role.manager):
+    if _effective_role(request, current_user) in ("PRINCIPAL", "SYSTEM_ADMIN", "GOVERNANCE", "ADMIN", "HOD", "MANAGER"):
         return current_user
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -22,20 +25,48 @@ def require_hod_or_principal(current_user: User = Depends(get_current_user)) -> 
     )
 
 
-def resolve_department_scope(current_user: User, requested_dept_id: Optional[int]) -> Optional[int]:
-    """Resolves department filter; restricts HODs/managers to their own department while allowing Principal and Governance campus-wide access."""
-    if current_user.role in (Role.admin, Role.manager):
-        if requested_dept_id is not None and requested_dept_id != current_user.department_id:
+def resolve_department_scope(
+    current_user: User,
+    requested_dept_id: Optional[int],
+    request: Request = None,
+) -> Optional[int]:
+    """Resolves department filter; restricts HODs/Admins/scoped Managers to their active/own department while allowing Principal, System Admin, Governance, and unscoped Manager campus-wide access."""
+    eff = _effective_role(request, current_user)
+    req_dept = getattr(getattr(request, "state", None), "active_department_id", None) if request is not None else None
+    actor_dept = req_dept if isinstance(req_dept, int) and not isinstance(req_dept, bool) else current_user.department_id
+
+    if eff in ("SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE"):
+        return requested_dept_id
+
+    if eff == "MANAGER" and actor_dept is None and getattr(current_user, "role", None) == Role.manager:
+        return requested_dept_id
+
+    if eff in ("ADMIN", "HOD", "MANAGER", "DEAN"):
+        if (
+            eff == "ADMIN"
+            and getattr(current_user, "role", None) == Role.admin
+            and getattr(current_user, "admin_level", None) == AdminLevel.super_admin
+            and actor_dept is None
+        ):
+            return requested_dept_id
+        if actor_dept is None:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Department administrators are restricted to their own department's intelligence."
+                detail="Department context is required for scoped administrative intelligence access.",
             )
-        return current_user.department_id
+        if requested_dept_id is not None and requested_dept_id != actor_dept:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Department administrators are restricted to their own department's intelligence.",
+            )
+        return actor_dept
+
     return requested_dept_id
 
 
 @router.get("/live", status_code=status.HTTP_200_OK)
 def get_live_campus_intelligence(
+    request: Request,
     target_date: Optional[date] = Query(None, alias="date"),
     department_id: Optional[int] = Query(None),
     current_user: User = Depends(require_hod_or_principal),
@@ -46,12 +77,13 @@ def get_live_campus_intelligence(
     for Principal campus monitor and HOD department monitor.
     """
     t_date = target_date or date.today()
-    dept_scope = resolve_department_scope(current_user, department_id)
+    dept_scope = resolve_department_scope(current_user, department_id, request)
     return AcademicIntelligenceService.get_live_summary(db, target_date=t_date, department_id=dept_scope)
 
 
 @router.get("/events", status_code=status.HTTP_200_OK)
 def get_intelligence_events(
+    request: Request,
     target_date: Optional[date] = Query(None, alias="date"),
     department_id: Optional[int] = Query(None),
     event_type: Optional[str] = Query(None),
@@ -63,7 +95,7 @@ def get_intelligence_events(
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     """Lists persistent active or historical academic intelligence events."""
-    dept_scope = resolve_department_scope(current_user, department_id)
+    dept_scope = resolve_department_scope(current_user, department_id, request)
     return AcademicIntelligenceService.get_events(
         db=db,
         target_date=target_date,
@@ -79,6 +111,7 @@ def get_intelligence_events(
 @router.get("/events/{id}", status_code=status.HTTP_200_OK)
 def get_event_detail(
     id: int,
+    request: Request,
     current_user: User = Depends(require_hod_or_principal),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -87,7 +120,7 @@ def get_event_detail(
     if not ev:
         raise HTTPException(status_code=404, detail="Intelligence event not found")
 
-    resolve_department_scope(current_user, ev.department_id)
+    resolve_department_scope(current_user, ev.department_id, request)
 
     dept_name = ev.department.name if ev.department else "General"
     cls_name = f"{ev.class_.name} {ev.class_.section or ''}".strip() if ev.class_ else ""

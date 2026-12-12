@@ -1,12 +1,12 @@
 import enum
 from sqlalchemy import (
     Column, Integer, String, Text, Boolean, Date, Time, DateTime,
-    ForeignKey, Float, func, UniqueConstraint, Enum as SAEnum
+    ForeignKey, Float, func, UniqueConstraint, Enum as SAEnum, text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class DutyType(str, enum.Enum):
@@ -37,6 +37,13 @@ class CampusArea(Base):
     __tablename__ = "campus_areas"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     name = Column(String(150), nullable=False)
     code = Column(String(50), nullable=False, unique=True, index=True)
     duty_type = Column(String(50), nullable=False, default=DutyType.WING_DUTY.value)
@@ -61,6 +68,13 @@ class DutyBreakPeriod(Base):
     __tablename__ = "duty_break_periods"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     name = Column(String(100), nullable=False)
     start_time = Column(Time, nullable=False)
     end_time = Column(Time, nullable=False)
@@ -85,6 +99,13 @@ class CampusDuty(Base):
     __tablename__ = "campus_duties"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     duty_type = Column(SAEnum(DutyType, name="duty_type", native_enum=False), nullable=False, index=True)
     title = Column(String(150), nullable=False)
     duty_date = Column(Date, nullable=False, index=True)
@@ -122,6 +143,13 @@ class DutyAssignment(Base):
     __tablename__ = "duty_assignments"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     duty_id = Column(Integer, ForeignKey("campus_duties.id", ondelete="CASCADE"), nullable=False, index=True)
     teacher_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     status = Column(SAEnum(AssignmentStatus, name="assignment_status", native_enum=False), nullable=False, default=AssignmentStatus.ASSIGNED, index=True)
@@ -153,6 +181,13 @@ class DutyAssignmentRun(Base):
     __tablename__ = "duty_assignment_runs"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     run_date = Column(Date, nullable=False, index=True)
     duty_type = Column(String(50), nullable=False)
     triggered_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

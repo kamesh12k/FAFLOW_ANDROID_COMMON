@@ -5,17 +5,26 @@ from __future__ import annotations
 
 from datetime import datetime
 from sqlalchemy import (
-    Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, func
+    Boolean, Column, DateTime, Float, ForeignKey, ForeignKeyConstraint,
+    Integer, String, Text, func, text,
 )
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class PeriodConfig(Base):
     """Institutional period configuration schedule (Periods 1 to 5+ and breaks)."""
     __tablename__ = "period_configs"
 
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     period_number = Column(Integer, primary_key=True, index=True)
     name = Column(String(50), nullable=False)
     start_time = Column(String(8), nullable=False)  # "09:20"
@@ -30,6 +39,13 @@ class BusinessRule(Base):
     """Authoritative registry of configurable platform thresholds, timings, limits, and scoring values."""
     __tablename__ = "business_rules"
 
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     key = Column(String(100), primary_key=True, index=True)
     category = Column(String(50), nullable=False, index=True)
     display_name = Column(String(150), nullable=False)
@@ -58,7 +74,14 @@ class BusinessRuleHistory(Base):
     __tablename__ = "business_rule_history"
 
     id = Column(Integer, primary_key=True, index=True)
-    rule_key = Column(String(100), ForeignKey("business_rules.key", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
+    rule_key = Column(String(100), nullable=False, index=True)
     version = Column(Integer, nullable=False)
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=False)
@@ -68,3 +91,12 @@ class BusinessRuleHistory(Base):
 
     rule = relationship("BusinessRule", back_populates="history")
     changed_by = relationship("User", foreign_keys=[changed_by_id])
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "rule_key"],
+            ["business_rules.tenant_id", "business_rules.key"],
+            ondelete="CASCADE",
+            name="business_rule_history_rule_key_fkey",
+        ),
+    )

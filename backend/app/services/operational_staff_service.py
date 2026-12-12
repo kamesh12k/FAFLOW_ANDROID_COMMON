@@ -4,10 +4,10 @@ from sqlalchemy import func, or_
 from fastapi import HTTPException, status
 
 from app.models.operational_staff import OperationalStaff, StaffCategory, EmploymentStatus, ShiftType
-from app.models.user import User, Role
+from app.models.user import User, Role, AdminLevel
 from app.models.room import Room, RoomType
 from app.models.department import Department
-from app.core.security import hash_password
+from app.core.security import effective_department_id, effective_user_role, hash_password
 from app.schemas.operational_staff import (
     OperationalStaffCreate,
     OperationalStaffUpdate,
@@ -15,6 +15,32 @@ from app.schemas.operational_staff import (
     OperationalStaffStats,
 )
 from app.services.admin_service import log_audit_event
+
+
+def _resolve_scoped_dept(current_user: User) -> Optional[int]:
+    eff_role = effective_user_role(current_user)
+    if eff_role in {"SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE"}:
+        return None
+    actor_dept = effective_department_id(current_user)
+    if eff_role == "ADMIN":
+        if (
+            getattr(current_user, "role", None) == Role.admin
+            and getattr(current_user, "admin_level", None) == AdminLevel.super_admin
+            and actor_dept is None
+        ):
+            return None
+        if actor_dept is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department context is required.")
+        return actor_dept
+    if eff_role == "HOD":
+        if actor_dept is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department context is required.")
+        return actor_dept
+    if eff_role == "MANAGER":
+        if actor_dept is None and getattr(current_user, "role", None) != Role.manager:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Department context is required.")
+        return actor_dept
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions.")
 
 
 def list_operational_staff(
@@ -94,10 +120,8 @@ def create_operational_staff(
         )
 
     # Validate department if provided
-    dept_id = data.department_id
-    if current_user.role == Role.manager and current_user.department_id is not None:
-        # Department-scoped manager can only assign staff to their own department
-        dept_id = current_user.department_id
+    scoped_dept = _resolve_scoped_dept(current_user)
+    dept_id = scoped_dept if scoped_dept is not None else data.department_id
 
     if dept_id:
         dept = db.query(Department).filter(Department.id == dept_id).first()
@@ -191,9 +215,10 @@ def update_operational_staff(
     staff_id: int,
     data: OperationalStaffUpdate,
 ) -> OperationalStaff:
+    scoped_dept = _resolve_scoped_dept(current_user)
     staff = get_operational_staff(
         db, staff_id,
-        tenant_dept_id=current_user.department_id if current_user.role == Role.manager else None
+        tenant_dept_id=scoped_dept
     )
 
     if data.employee_code and data.employee_code != staff.employee_code:
@@ -228,7 +253,7 @@ def update_operational_staff(
         staff.notes = data.notes
 
     if data.department_id is not None:
-        if current_user.role == Role.manager and current_user.department_id is not None:
+        if scoped_dept is not None:
             pass  # Keep scoped
         else:
             staff.department_id = data.department_id
@@ -312,9 +337,10 @@ def delete_operational_staff(
     current_user: User,
     staff_id: int,
 ) -> None:
+    scoped_dept = _resolve_scoped_dept(current_user)
     staff = get_operational_staff(
         db, staff_id,
-        tenant_dept_id=current_user.department_id if current_user.role == Role.manager else None
+        tenant_dept_id=scoped_dept
     )
 
     # Delete linked login account if present

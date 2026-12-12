@@ -15,8 +15,14 @@ def test_setup_readiness_endpoint(client: TestClient, auth_headers_admin: dict):
     assert "module_readiness" in data
     assert "data_flow" in data
 
-    assert len(data["steps"]) == 10
-    assert len(data["module_readiness"]) >= 5
+    assert data["total_steps"] == len(data["steps"]) == 9
+    assert [step["id"] for step in data["steps"]] == [
+        "departments", "academic_terms", "rooms", "teachers", "classes",
+        "subjects", "students", "day_orders", "timetable",
+    ]
+    assert {module["id"] for module in data["module_readiness"]} == {
+        "student_attendance", "timetable", "substitutions", "leaves",
+    }
     assert len(data["data_flow"]["nodes"]) > 0
     assert len(data["data_flow"]["edges"]) > 0
 

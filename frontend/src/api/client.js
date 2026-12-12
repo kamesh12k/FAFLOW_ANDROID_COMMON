@@ -9,6 +9,7 @@ const api = axios.create({
         ? `${window.location.protocol}//${window.location.hostname}:8000`
         : '/api'),
   timeout: 30000,
+  withCredentials: true,
 })
 
 // In-memory query cache & in-flight deduplication table
@@ -41,8 +42,7 @@ export function invalidateCache(pattern) {
 }
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('credits_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  config.withCredentials = true
 
   // System Admin department workspace context
   const deptId = localStorage.getItem('active_department_id')
@@ -50,6 +50,18 @@ api.interceptors.request.use((config) => {
 
   return config
 })
+
+// Single-flight refresh promise so concurrent 401 responses share one /auth/refresh call
+let refreshPromise = null
+
+function isAuthLifecycleUrl(url = '') {
+  return (
+    url.includes('/auth/login') ||
+    url.includes('/auth/register') ||
+    url.includes('/auth/refresh') ||
+    url.includes('/auth/logout')
+  )
+}
 
 // Retry logic for idempotent requests (GET/HEAD) on transient errors
 const MAX_RETRIES = 2
@@ -72,11 +84,30 @@ api.interceptors.response.use(
   async (err) => {
     const config = err.config
 
-    if (err.response?.status === 401 && window.location.pathname !== '/login') {
-      localStorage.removeItem('credits_token')
-      localStorage.removeItem('credits_user')
-      window.location.href = '/login?reason=session_expired'
-      return Promise.reject(err)
+    if (
+      err.response?.status === 401 &&
+      config &&
+      !config._authRetried &&
+      !isAuthLifecycleUrl(config.url || '')
+    ) {
+      config._authRetried = true
+      try {
+        if (!refreshPromise) {
+          refreshPromise = api.post('/auth/refresh').finally(() => {
+            refreshPromise = null
+          })
+        }
+        await refreshPromise
+        return api(config)
+      } catch (refreshErr) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('faflow:session-expired'))
+          if (!['/login', '/register'].includes(window.location.pathname) && !config._skipAuthRedirect) {
+            window.location.href = '/login?reason=session_expired'
+          }
+        }
+        return Promise.reject(refreshErr)
+      }
     }
 
     // Auto-retry transient failures for idempotent GET requests

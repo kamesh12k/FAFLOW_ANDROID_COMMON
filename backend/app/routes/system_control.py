@@ -17,7 +17,6 @@ from app.models.governance_control import FeatureKey, PlanTier
 from app.schemas.governance_control import (
     InstitutionCreate, InstitutionUpdate, InstitutionOut,
     FeatureEntitlementOut, FeatureActionRequest,
-    BiometricPolicyOut, BiometricPolicyUpdate,
     SystemAuditLogOut, GovernanceDashboardOut,
 )
 from app.services import governance_control_service as svc
@@ -58,7 +57,7 @@ def create_institution(
     current_user: User = Depends(require_system_admin),
     db: Session = Depends(get_db),
 ):
-    """Creates a new institution with default feature entitlements and biometric policy. SYSTEM_ADMIN only."""
+    """Creates a new institution with default feature entitlements. SYSTEM_ADMIN only."""
     return svc.create_institution(db, data, current_user, request)
 
 
@@ -167,33 +166,7 @@ def unlock_feature(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Biometric Policy
-# ─────────────────────────────────────────────────────────────────────────────
-
-@router.get("/institutions/{institution_id}/biometric-policy", response_model=BiometricPolicyOut)
-def get_biometric_policy(
-    institution_id: int,
-    current_user: User = Depends(require_system_admin),
-    db: Session = Depends(get_db),
-):
-    """Returns the institution biometric policy. SYSTEM_ADMIN only."""
-    return svc.get_biometric_policy(db, institution_id)
-
-
-@router.put("/institutions/{institution_id}/biometric-policy", response_model=BiometricPolicyOut)
-def update_biometric_policy(
-    institution_id: int,
-    data: BiometricPolicyUpdate,
-    request: Request,
-    current_user: User = Depends(require_system_admin),
-    db: Session = Depends(get_db),
-):
-    """Updates the institution biometric policy. SYSTEM_ADMIN only. Every change is audit logged."""
-    return svc.update_biometric_policy(db, institution_id, data, current_user, request)
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Authoritative Policy Endpoint (used by Android & Web at runtime)
+# Authoritative Policy Endpoint (used by Web at runtime)
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/institutions/{institution_id}/policy")
@@ -204,57 +177,11 @@ def get_institution_policy(
 ):
     """
     Returns the authoritative server-side policy for this institution.
-    Android and Web MUST call this endpoint before allowing sensitive operations.
-    Client-side cached flags MUST NOT override the response from this endpoint.
     """
-    from app.models.governance_control import FeatureKey as FK
-    policy = svc.get_biometric_policy(db, institution_id)
-
-    face_enrollment_status = svc.get_effective_feature_status(db, institution_id, FK.FACE_ENROLLMENT)
-    face_update_status = svc.get_effective_feature_status(db, institution_id, FK.FACE_UPDATE)
-    biometric_status = svc.get_effective_feature_status(db, institution_id, FK.BIOMETRIC_ATTENDANCE)
-    geofence_status = svc.get_effective_feature_status(db, institution_id, FK.GEOFENCING)
-    liveness_status = svc.get_effective_feature_status(db, institution_id, FK.LIVENESS)
-
     user_authorized = bool(current_user and current_user.is_active)
-    global_face_enrollment_enabled = (face_enrollment_status.value == "ENABLED")
-    global_face_update_enabled = (face_update_status.value == "ENABLED")
-    institution_face_enrollment_policy = bool(policy.allow_face_enrollment)
-    institution_face_update_policy = bool(policy.allow_face_enrollment_update)
-    institution_face_reenrollment_policy = bool(policy.allow_face_reenrollment)
-
-    # Server-calculated effective permissions:
-    effective_face_enrollment = (
-        global_face_enrollment_enabled
-        and institution_face_enrollment_policy
-        and user_authorized
-    )
-    effective_face_update = (
-        global_face_update_enabled
-        and institution_face_update_policy
-        and user_authorized
-    )
-    effective_face_reenrollment = (
-        global_face_enrollment_enabled
-        and institution_face_reenrollment_policy
-        and user_authorized
-    )
-
     return {
         "institution_id": institution_id,
-        "global_face_enrollment_enabled": global_face_enrollment_enabled,
-        "global_face_update_enabled": global_face_update_enabled,
-        "institution_face_enrollment_policy": institution_face_enrollment_policy,
-        "institution_face_update_policy": institution_face_update_policy,
         "user_authorized": user_authorized,
-        "face_enrollment_allowed": effective_face_enrollment,
-        "face_enrollment_update_allowed": effective_face_update,
-        "face_reenrollment_allowed": effective_face_reenrollment,
-        "biometric_attendance_enabled": biometric_status.value == "ENABLED",
-        "geofencing_enabled": geofence_status.value == "ENABLED",
-        "liveness_enabled": liveness_status.value == "ENABLED",
-        "face_enrollment_feature_status": face_enrollment_status.value,
-        "face_update_feature_status": face_update_status.value,
     }
 
 

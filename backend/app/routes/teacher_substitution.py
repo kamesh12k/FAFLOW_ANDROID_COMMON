@@ -5,7 +5,13 @@ from pydantic import BaseModel
 from app.database import get_db
 from app.core.dependencies import require_teacher, require_admin, require_super_admin
 from app.models.user import User
-from app.schemas.leave import LeaveOut, AlterAssignmentOut, FreeTeacherOut, LockAssignmentRequest
+from app.schemas.leave import (
+    AlterAssignmentOut,
+    FreeTeacherOut,
+    IncomingSubstitutionOut,
+    LeaveOut,
+    LockAssignmentRequest,
+)
 from app.schemas.substitution import RecommendationOut
 from app.services import teacher_substitution_service as service
 from app.services import substitution_service
@@ -35,6 +41,35 @@ def get_my_leaves(
     db: Session = Depends(get_db)
 ):
     return service.teacher_get_leave_requests(db, current_user.id, include_expired=include_expired)
+
+
+@router.get("/incoming", response_model=list[IncomingSubstitutionOut])
+def get_incoming_substitutions(
+    include_expired: bool = False,
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    return service.teacher_get_incoming_assignments(
+        db, current_user.id, include_expired=include_expired
+    )
+
+
+@router.post("/assignments/{assignment_id}/accept", response_model=AlterAssignmentOut)
+def accept_incoming_substitution(
+    assignment_id: int,
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    return service.teacher_accept_assignment(db, assignment_id, current_user.id)
+
+
+@router.post("/assignments/{assignment_id}/decline")
+def decline_incoming_substitution(
+    assignment_id: int,
+    current_user: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    return service.teacher_decline_assignment(db, assignment_id, current_user.id)
 
 @router.get("/leave/{leave_id}/candidates", response_model=list[RecommendationOut])
 def get_candidates(

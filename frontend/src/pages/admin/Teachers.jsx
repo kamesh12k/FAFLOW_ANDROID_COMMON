@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { teachersApi, departmentsApi, campusOperationsApi, biometricsApi } from '../../api/services'
+import { teachersApi, departmentsApi, campusOperationsApi } from '../../api/services'
 import { Spinner, ErrorAlert, Modal, StatusBadge, Button } from '../../components/ui'
 
 // ---------- tiny inline icons (no extra deps) ----------
@@ -106,33 +106,11 @@ export default function Teachers() {
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
-  const [biometricFilter, setBiometricFilter] = useState('all') // 'all' | 'enrolled' | 'pending'
   const [viewMode, setViewMode] = useState('table') // 'table' | 'grid'
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' })
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const searchInputRef = useRef(null)
-
-  // Reset Biometrics State
-  const [resetBioTeacher, setResetBioTeacher] = useState(null)
-  const [resetBioBusy, setResetBioBusy] = useState(false)
-  const [resetBioError, setResetBioError] = useState('')
-
-  const handleResetBiometrics = async () => {
-    if (!resetBioTeacher) return
-    setResetBioBusy(true)
-    setResetBioError('')
-    try {
-      await biometricsApi.resetBiometrics(resetBioTeacher.id)
-      setResetBioTeacher(null)
-      load()
-      showBanner('success', `Biometric face credentials reset for ${resetBioTeacher.name}. They will be prompted to re-enroll.`)
-    } catch (err) {
-      setResetBioError(err.response?.data?.detail || 'Failed to reset biometrics.')
-    } finally {
-      setResetBioBusy(false)
-    }
-  }
 
   // Selection / bulk actions
   const [selected, setSelected] = useState(() => new Set())
@@ -297,7 +275,7 @@ export default function Teachers() {
   useEffect(() => {
     setPage(1)
     setSelected(new Set())
-  }, [search, deptFilter, statusFilter, biometricFilter, pageSize])
+  }, [search, deptFilter, statusFilter, pageSize])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -305,10 +283,9 @@ export default function Teachers() {
       const matchesSearch = !q || t.name.toLowerCase().includes(q) || t.email.toLowerCase().includes(q)
       const matchesDept = deptFilter === 'all' || (t.department || '') === deptFilter
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? t.is_active : !t.is_active)
-      const matchesBiometric = biometricFilter === 'all' || (biometricFilter === 'enrolled' ? Boolean(t.has_face_enrolled) : !t.has_face_enrolled)
-      return matchesSearch && matchesDept && matchesStatus && matchesBiometric
+      return matchesSearch && matchesDept && matchesStatus
     })
-  }, [teachers, search, deptFilter, statusFilter, biometricFilter])
+  }, [teachers, search, deptFilter, statusFilter])
 
   const sorted = useMemo(() => {
     const arr = [...filtered]
@@ -317,7 +294,6 @@ export default function Teachers() {
     arr.sort((a, b) => {
       let av, bv
       if (key === 'is_active') { av = a.is_active ? 1 : 0; bv = b.is_active ? 1 : 0 }
-      else if (key === 'has_face_enrolled') { av = a.has_face_enrolled ? 1 : 0; bv = b.has_face_enrolled ? 1 : 0 }
       else { av = String(a[key] || '').toLowerCase(); bv = String(b[key] || '').toLowerCase() }
       if (av < bv) return -1 * dir
       if (av > bv) return 1 * dir
@@ -336,12 +312,11 @@ export default function Teachers() {
     total: teachers.length,
     active: teachers.filter(t => t.is_active).length,
     disabled: teachers.filter(t => !t.is_active).length,
-    enrolled: teachers.filter(t => t.has_face_enrolled).length,
     departments: departments.length,
   }), [teachers, departments])
 
-  const filtersActive = search.trim() !== '' || deptFilter !== 'all' || statusFilter !== 'all' || biometricFilter !== 'all'
-  const resetFilters = () => { setSearch(''); setDeptFilter('all'); setStatusFilter('all'); setBiometricFilter('all') }
+  const filtersActive = search.trim() !== '' || deptFilter !== 'all' || statusFilter !== 'all'
+  const resetFilters = () => { setSearch(''); setDeptFilter('all'); setStatusFilter('all') }
 
   const handleSort = (key) => {
     setSortConfig(prev => prev.key === key ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' } : { key, direction: 'asc' })
@@ -524,10 +499,9 @@ export default function Teachers() {
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard label="Total Teachers" value={stats.total} />
         <StatCard label="Active" value={stats.active} accent="text-emerald-700" />
-        <StatCard label="Biometrics Enrolled" value={`${stats.enrolled}/${stats.total}`} accent="text-primary-700" />
         <StatCard label="Departments" value={stats.departments} accent="text-slate-800" />
       </div>
 
@@ -558,11 +532,6 @@ export default function Teachers() {
             <option value="all">All statuses</option>
             <option value="active">Active only</option>
             <option value="disabled">Disabled only</option>
-          </select>
-          <select value={biometricFilter} onChange={e => setBiometricFilter(e.target.value)} className="input sm:w-36 text-xs font-semibold">
-            <option value="all">All biometrics</option>
-            <option value="enrolled">Enrolled only</option>
-            <option value="pending">Pending only</option>
           </select>
 
           {/* Grid / Table View Mode Toggle */}
@@ -645,15 +614,10 @@ export default function Teachers() {
                     <span className={`font-semibold px-2 py-0.5 rounded-full text-[11px] truncate ${dc.bg} ${dc.text}`}>
                       {t.department || 'General'}
                     </span>
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${t.has_face_enrolled ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${t.has_face_enrolled ? 'bg-emerald-600' : 'bg-amber-600'}`} />
-                      {t.has_face_enrolled ? 'Biometric Enrolled' : 'Biometric Pending'}
-                    </span>
                   </div>
 
                   <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
                     <button onClick={() => handleOpenPreferencesModal(t)} className="text-xs text-slate-600 hover:text-slate-900 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100">Prefs</button>
-                    <button onClick={() => setResetBioTeacher(t)} className="text-xs text-amber-700 hover:text-amber-900 font-semibold px-2 py-1 rounded-lg hover:bg-amber-50">Reset Bio</button>
                     <button onClick={() => handleOpenEditModal(t)} className="text-xs text-primary-700 hover:text-primary-900 font-semibold px-2 py-1 rounded-lg hover:bg-primary-50">Edit</button>
                     <button onClick={() => handleOpenDelete(t)} className="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded-lg hover:bg-rose-50">Remove</button>
                   </div>
@@ -699,7 +663,6 @@ export default function Teachers() {
                   <SortHeader label="Name" sortKey="name" sortConfig={sortConfig} onSort={handleSort} />
                   <SortHeader label="Email" sortKey="email" sortConfig={sortConfig} onSort={handleSort} className="hidden sm:table-cell" />
                   <SortHeader label="Department" sortKey="department" sortConfig={sortConfig} onSort={handleSort} className="hidden md:table-cell" />
-                  <SortHeader label="Biometrics" sortKey="has_face_enrolled" sortConfig={sortConfig} onSort={handleSort} />
                   <SortHeader label="Status" sortKey="is_active" sortConfig={sortConfig} onSort={handleSort} />
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
@@ -735,12 +698,6 @@ export default function Teachers() {
                           : <span className="text-slate-400">—</span>}
                       </td>
                       <td className="px-5 py-3">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${t.has_face_enrolled ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${t.has_face_enrolled ? 'bg-emerald-600' : 'bg-amber-600'}`} />
-                          {t.has_face_enrolled ? 'Enrolled' : 'Pending'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3">
                         <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${t.is_active ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                           {t.is_active ? 'Active' : 'Disabled'}
                         </span>
@@ -748,7 +705,6 @@ export default function Teachers() {
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end items-center gap-2">
                           <button onClick={() => handleOpenPreferencesModal(t)} className="text-xs text-slate-600 hover:text-slate-900 font-semibold px-1.5 py-1 rounded hover:bg-slate-100">Prefs</button>
-                          <button onClick={() => setResetBioTeacher(t)} className="text-xs text-amber-700 hover:text-amber-900 font-semibold px-1.5 py-1 rounded hover:bg-amber-50">Reset Bio</button>
                           <button onClick={() => handleOpenEditModal(t)} className="text-xs text-primary-700 hover:text-primary-900 font-semibold px-1.5 py-1 rounded hover:bg-primary-50">Edit</button>
                           <button onClick={() => handleOpenDelete(t)} className="text-xs text-rose-600 hover:text-rose-800 font-semibold px-1.5 py-1 rounded hover:bg-rose-50">Remove</button>
                         </div>
@@ -1094,32 +1050,6 @@ export default function Teachers() {
             </button>
           </div>
         </form>
-      </Modal>
-
-      {/* Reset Biometrics Confirmation Modal */}
-      <Modal open={Boolean(resetBioTeacher)} onClose={() => setResetBioTeacher(null)} title="Reset Biometrics">
-        <div className="space-y-4">
-          <ErrorAlert message={resetBioError} />
-          <p className="text-sm text-slate-600">
-            Are you sure you want to reset facial biometrics for <strong className="text-slate-900 font-semibold">{resetBioTeacher?.name}</strong>?
-          </p>
-          <p className="text-xs text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            This will permanently revoke their enrolled facial embedding. They will need to complete facial enrollment before they can clock in using kiosk or mobile recognition.
-          </p>
-          <div className="flex gap-2 pt-2">
-            <button type="button" onClick={() => setResetBioTeacher(null)} className="btn-secondary flex-1">
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleResetBiometrics}
-              disabled={resetBioBusy}
-              className="btn-danger flex-1"
-            >
-              {resetBioBusy ? 'Resetting…' : 'Confirm Reset'}
-            </button>
-          </div>
-        </div>
       </Modal>
     </div>
   )

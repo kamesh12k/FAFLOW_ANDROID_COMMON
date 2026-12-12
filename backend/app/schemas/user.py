@@ -38,8 +38,6 @@ class UserOut(BaseModel):
     policy_accepted_at: datetime | None = None
     onboarding_completed: bool = False
     is_active: bool
-    has_face_enrolled: bool = False
-    face_enrolled_at: datetime | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -49,6 +47,31 @@ class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+    active_role: str | None = None
+    roles: list[str] = []
+    permissions: list[str] = []
+    tenant_id: str | None = None
+    department_id: int | str | None = None
+    expires_in: int = 900
+
+
+class SwitchRoleRequest(BaseModel):
+    target_role: str
+    department_id: int | str | None = None
+    context_department_id: int | str | None = None
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class AuthMeOut(BaseModel):
+    user: UserOut
+    active_role: str
+    roles: list[str] = []
+    permissions: list[str] = []
+    tenant_id: str
+    department_id: int | str | None = None
 
 
 class UserCreate(BaseModel):

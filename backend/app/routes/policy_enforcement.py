@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import func, extract
@@ -12,6 +12,7 @@ from app.models.leave import LeaveRequest, LeaveStatus, PolicyEnforcementAudit
 from app.models.leave_policy import LeavePolicy
 from app.services.system_setting_service import get_setting, set_setting
 from app.services.admin_service import log_audit_event
+from app.services import opa_policy_service
 from app.core.dependencies import require_credentials_set, require_principal_or_system_admin
 
 router = APIRouter(prefix="/policy-settings", tags=["policy-settings"])
@@ -226,3 +227,53 @@ def get_compliance_report(
         },
         "policy_breakdown": policy_breakdown,
     }
+
+
+class OpaEvaluateRequest(BaseModel):
+    package: str = Field(..., description="OPA Rego package, e.g. governence.erp.roles or erp.exam")
+    rule: str = Field(..., description="Rego rule name, e.g. allow_switch_role or allow_hall_ticket_download")
+    institution_id: Optional[int] = None
+    action: Optional[Dict[str, Any]] = None
+    resource: Optional[Dict[str, Any]] = None
+    student: Optional[Dict[str, Any]] = None
+    moderation: Optional[Dict[str, Any]] = None
+
+
+@router.get("/opa-input")
+def get_opa_policy_input(
+    request: Request,
+    institution_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_credentials_set),
+):
+    """Build and inspect the OPA Rego input JSON bridging FeatureEntitlement, BiometricPolicy,
+    PeriodConfig, and BusinessRule for the authenticated principal."""
+    return opa_policy_service.build_opa_policy_input(
+        db,
+        current_user,
+        institution_id=institution_id,
+        active_role=getattr(request.state, "active_role", None),
+        roles=getattr(request.state, "roles", None),
+    )
+
+
+@router.post("/opa-evaluate")
+def evaluate_opa_policy(
+    payload: OpaEvaluateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_credentials_set),
+):
+    """Evaluate a Rego policy rule against the caller's live institutional governance context."""
+    opa_input = opa_policy_service.build_opa_policy_input(
+        db,
+        current_user,
+        institution_id=payload.institution_id,
+        active_role=getattr(request.state, "active_role", None),
+        roles=getattr(request.state, "roles", None),
+        action=payload.action,
+        resource=payload.resource,
+        student=payload.student,
+        moderation=payload.moderation,
+    )
+    return opa_policy_service.evaluate_policy(payload.package, payload.rule, opa_input)

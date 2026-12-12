@@ -29,7 +29,6 @@ const ROUTE_LABELS = {
   '/admin/dashboard': ['Dashboard', 'Overview'],
   '/admin/teachers': ['Faculty', 'Teacher Directory'],
   '/admin/leaves': ['Leaves', 'Requests & Approvals'],
-  '/admin/attendance': ['Attendance', 'Live Shift Monitor'],
   '/admin/academic-calendar': ['Academic', 'Calendar & Terms'],
   '/admin/classes': ['Campus', 'Classes & Sections'],
   '/admin/rooms': ['Campus', 'Rooms & Facilities'],
@@ -37,7 +36,6 @@ const ROUTE_LABELS = {
   '/admin/subjects': ['Academics', 'Subject Catalog'],
   '/admin/settings': ['System', 'Configuration'],
   '/admin/backup': ['System', 'Backups & Storage'],
-  '/admin/biometrics': ['Security', 'Biometric Enrollment'],
   '/admin/duty-management': ['Operations', 'Duty Rosters'],
   '/teacher/dashboard': ['Teacher', 'Workspace'],
   '/teacher/student-attendance': ['Classroom', 'Student Attendance'],
@@ -56,12 +54,13 @@ const ROUTE_LABELS = {
 }
 
 export default function TopBar({ onOpenHelp, onMenuClick }) {
-  const { user, isAdmin, isPrincipal, isSystemAdmin, isManager, isStaff, isGovernance, logout } = useAuth()
+  const { user, activeRole, roles, switchRole, isAdmin, isPrincipal, isSystemAdmin, isManager, isStaff, isGovernance, logout } = useAuth()
   const dept = useDepartment()
   const { app_name } = useTheme() || {}
   const [today, setToday] = useState(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
+  const [switchingRole, setSwitchingRole] = useState(false)
   const profileDropdownRef = useRef(null)
   const location = useLocation()
   const navigate = useNavigate()
@@ -111,11 +110,27 @@ export default function TopBar({ onOpenHelp, onMenuClick }) {
     location.pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Page'
   ]
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setProfileDropdownOpen(false)
-    logout()
+    await logout()
     navigate('/login')
   }
+
+  const handleRoleSwitch = async (nextRole) => {
+    if (!nextRole || nextRole === (activeRole || user?.role?.toUpperCase()) || switchingRole) return
+    setSwitchingRole(true)
+    try {
+      await switchRole?.(nextRole, dept?.activeDepartmentId || null)
+      setProfileDropdownOpen(false)
+    } catch {
+      // Errors handled gracefully; keep current role active
+    } finally {
+      setSwitchingRole(false)
+    }
+  }
+
+  const effectiveRole = (activeRole || user?.role || '').toUpperCase()
+  const availableRoles = Array.isArray(roles) ? roles : []
 
   const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : 'U'
 
@@ -187,6 +202,27 @@ export default function TopBar({ onOpenHelp, onMenuClick }) {
               </div>
             )}
             
+            {/* Dynamic Multi-Role Switcher */}
+            {availableRoles.length > 1 && (
+              <div className="relative flex items-center">
+                <select
+                  value={effectiveRole}
+                  disabled={switchingRole}
+                  onChange={(e) => handleRoleSwitch(e.target.value)}
+                  className="h-9 text-xs font-semibold border border-[var(--color-border-control,#828C99)] rounded-xl pl-3 pr-7 bg-white hover:bg-slate-50 text-slate-700 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 appearance-none max-w-[140px] sm:max-w-[190px] truncate cursor-pointer transition-colors shadow-2xs"
+                  title="Switch active role"
+                  aria-label="Switch active role"
+                >
+                  {availableRoles.map(r => (
+                    <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>
+                  ))}
+                </select>
+                <div className="absolute inset-y-0 right-2 flex items-center pointer-events-none text-slate-500">
+                  <ChevronDownIcon className="w-3.5 h-3.5" />
+                </div>
+              </div>
+            )}
+
             {/* Quick Command & Search Trigger */}
             <button
               type="button"
@@ -225,7 +261,7 @@ export default function TopBar({ onOpenHelp, onMenuClick }) {
                 <div className="hidden md:flex flex-col items-start text-left">
                   <span className="text-xs font-bold text-slate-900 leading-tight max-w-[100px] truncate">{user?.name}</span>
                 </div>
-                <RoleBadge role={user?.role} className="hidden sm:inline-flex text-[10px] py-0 px-2" />
+                <RoleBadge role={(activeRole || user?.role || '').toLowerCase()} className="hidden sm:inline-flex text-[10px] py-0 px-2" />
                 <ChevronDownIcon className="w-3 h-3 text-slate-400" />
               </button>
 
@@ -241,7 +277,7 @@ export default function TopBar({ onOpenHelp, onMenuClick }) {
                     <p className="text-xs font-bold text-slate-900 truncate">{user?.name}</p>
                     <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">{user?.email || 'Authorized User'}</p>
                     <div className="mt-2">
-                      <RoleBadge role={user?.role} />
+                      <RoleBadge role={(activeRole || user?.role || '').toLowerCase()} />
                     </div>
                   </div>
 

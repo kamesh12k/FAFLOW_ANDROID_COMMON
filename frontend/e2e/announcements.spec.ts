@@ -1,11 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { mockSession } from './pages/mockSession';
 
-// Real JWT tokens (signed with the actual app SECRET_KEY, 1-year expiry)
-const SYSADMIN_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwicm9sZSI6InN5c3RlbV9hZG1pbiIsImV4cCI6MTgyMjIxNDA0Mn0.te4KBbfWgltuiFj-FqTs7vnDh3aKlHtm-T6knTn9yLg';
-const ADMIN_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2Iiwicm9sZSI6ImFkbWluIiwiZXhwIjoxODIyMjE0MDQyfQ.2RD3UTbW6KGOIMyLZMNB0ywi1Ln6uSCHberk5-4sBOo';
-const TEACHER_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMSIsInJvbGUiOiJ0ZWFjaGVyIiwiZXhwIjoxODIyMjE0MDQyfQ.DbyLTFOhBa3veGyUc0LylsET6PqghOE0FG_OtSZ8iWo';
 
-// Real user profiles matching the database
 const SYSADMIN_USER = {
   id: 3,
   username: 'admin',
@@ -42,16 +38,6 @@ const TEACHER_USER = {
   onboarding_completed: true,
 };
 
-/**
- * Injects authentication into browser localStorage before navigation.
- * Note: Must pass args into addInitScript so values are serialized across Node -> Browser.
- */
-async function setAuth(page: any, token: string, user: object) {
-  await page.addInitScript(([t, u]: [string, any]) => {
-    localStorage.setItem('credits_token', t);
-    localStorage.setItem('credits_user', JSON.stringify(u));
-  }, [token, user]);
-}
 
 test.describe('Phase 4 Bug Fix Verification — Announcements Module', () => {
   let announcements: Array<any>;
@@ -201,7 +187,7 @@ test.describe('Phase 4 Bug Fix Verification — Announcements Module', () => {
   // tokens like ["ROLE:TEACHER", "DEPT:1"].
   // ─────────────────────────────────────────────────────────────────────────
   test('Bug 5 – Audience renders as human-readable text, not raw JSON tokens', async ({ page }) => {
-    await setAuth(page, ADMIN_TOKEN, ADMIN_USER);
+    await mockSession(page, ADMIN_USER);
 
     await page.goto('/announcements');
     await page.waitForLoadState('networkidle');
@@ -244,7 +230,7 @@ test.describe('Phase 4 Bug Fix Verification — Announcements Module', () => {
   // acknowledgement, the API records it, and no error toast is displayed.
   // ─────────────────────────────────────────────────────────────────────────
   test('Bug 6a – Teacher can view and acknowledge a circular requiring acknowledgement', async ({ page }) => {
-    await setAuth(page, TEACHER_TOKEN, TEACHER_USER);
+    await mockSession(page, TEACHER_USER);
 
     await page.goto('/announcements');
     await page.waitForLoadState('networkidle');
@@ -282,7 +268,7 @@ test.describe('Phase 4 Bug Fix Verification — Announcements Module', () => {
   // composer modal, and sees "Entire Institution" scope option.
   // ─────────────────────────────────────────────────────────────────────────
   test('Bug 6b – System Admin sees "New Announcement" button and can open composer with college-wide scope', async ({ page }) => {
-    await setAuth(page, SYSADMIN_TOKEN, SYSADMIN_USER);
+    await mockSession(page, SYSADMIN_USER);
 
     await page.goto('/announcements');
     await page.waitForLoadState('networkidle');

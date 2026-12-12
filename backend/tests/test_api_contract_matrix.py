@@ -14,16 +14,16 @@ from tests.conftest import _make_user
 
 
 def test_openapi_spec_structure_and_parity():
-    """Validates that openapi.yaml exists, parses as valid YAML, and has all expected root keys."""
-    spec_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "openapi.yaml")
-    assert os.path.exists(spec_path), "openapi.yaml must exist at the workspace root."
+    """Validates the canonical generated OpenAPI document has the expected structure."""
+    spec_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "openapi_generated.yaml")
+    assert os.path.exists(spec_path), "openapi_generated.yaml must exist at the workspace root."
     
     with open(spec_path, "r", encoding="utf-8") as f:
         spec = yaml.safe_load(f)
         
     assert spec.get("openapi", "").startswith("3."), "Spec must be OpenAPI 3.x"
     assert "info" in spec and "title" in spec["info"]
-    assert "paths" in spec and len(spec["paths"]) >= 600, "Spec must expose all registered paths."
+    assert "paths" in spec and len(spec["paths"]) >= 300, "Spec must expose the deduplicated registered API paths."
     assert "components" in spec and "schemas" in spec["components"]
 
 

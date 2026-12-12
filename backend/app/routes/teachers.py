@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.core.dependencies import require_admin, require_system_admin, get_current_user, get_tenant_department_id
+from app.core.dependencies import require_admin, require_system_admin, get_current_user, get_tenant_department_id, _effective_role
 from app.models.user import User, Role
 from app.models.timetable import TimetableSlot
 from app.models.leave import LeaveRequest, AlterAssignment
@@ -59,6 +59,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 @router.get("/{teacher_id}/credits", response_model=CreditBalanceOut)
 def get_teacher_credits(
     teacher_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     tenant_department_id: int | None = Depends(get_tenant_department_id),
@@ -67,7 +68,7 @@ def get_teacher_credits(
     if not target_teacher:
         raise HTTPException(status_code=404, detail="Teacher not found")
 
-    if current_user.role == Role.teacher:
+    if _effective_role(request, current_user) == "TEACHER":
         if current_user.id != teacher_id:
             raise HTTPException(status_code=403, detail="Not authorized to access another teacher's credit information")
     elif tenant_department_id is not None:
@@ -164,51 +165,4 @@ def delete_teacher(
     )
     db.delete(teacher)
     db.commit()
-
-
-@router.post("/me/biometrics/enroll", response_model=UserOut)
-def enroll_my_biometrics(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """
-    Registers that the authenticated user (faculty/staff) has captured and verified
-    their facial biometric template on their mobile device.
-    """
-    from datetime import datetime, timezone
-    current_user.has_face_enrolled = True
-    current_user.face_enrolled_at = datetime.now(timezone.utc)
-    log_audit_event(
-        db, current_user.id, "biometrics.enroll", "user", current_user.id,
-        {"name": current_user.name, "email": current_user.email}
-    )
-    db.commit()
-    db.refresh(current_user)
-    return current_user
-
-
-@router.post("/{teacher_id}/biometrics/reset", response_model=UserOut)
-def reset_teacher_biometrics(
-    teacher_id: int,
-    admin_user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    """
-    Resets the stored facial biometric registration for a faculty member.
-    Authorized for institutional and system administrators.
-    """
-    teacher = db.query(User).filter(User.id == teacher_id).first()
-    if not teacher:
-        raise HTTPException(status_code=404, detail="Faculty member not found")
-
-    teacher.has_face_enrolled = False
-    teacher.face_enrolled_at = None
-
-    log_audit_event(
-        db, admin_user.id, "biometrics.reset", "user", teacher.id,
-        {"name": teacher.name, "email": teacher.email}
-    )
-    db.commit()
-    db.refresh(teacher)
-    return teacher
 

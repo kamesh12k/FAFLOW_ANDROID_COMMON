@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_, desc
 from fastapi import HTTPException, status
 
+from app.core.security import effective_department_id, effective_user_role
 from app.models.staff_leave import StaffLeaveRequest, StaffCredit, StaffCreditTransaction, StaffLeaveStatus
 from app.models.operational_staff import OperationalStaff, EmploymentStatus, StaffCategory
-from app.models.user import User, Role
+from app.models.user import User, Role, AdminLevel
 from app.schemas.staff_leave import (
     StaffLeaveApply,
     StaffLeaveOut,
@@ -21,6 +22,31 @@ from app.services.admin_service import log_audit_event
 from app.services import notification_service
 
 DEFAULT_OPENING_BALANCE = 12.0
+
+
+def _enforce_staff_manager_scope(manager_user: User, staff: Optional[OperationalStaff]) -> None:
+    eff_role = effective_user_role(manager_user)
+    if eff_role not in {"MANAGER", "ADMIN", "HOD", "SYSTEM_ADMIN", "PRINCIPAL", "GOVERNANCE"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Manager or Admin access required")
+    if eff_role in {"MANAGER", "ADMIN", "HOD"}:
+        actor_dept = effective_department_id(manager_user)
+        if eff_role in {"ADMIN", "HOD"} and actor_dept is None:
+            if not (
+                eff_role == "ADMIN"
+                and getattr(manager_user, "role", None) == Role.admin
+                and getattr(manager_user, "admin_level", None) == AdminLevel.super_admin
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Department context is required for this operation",
+                )
+        elif eff_role == "MANAGER" and actor_dept is None and getattr(manager_user, "role", None) != Role.manager:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Department context is required for this operation",
+            )
+        if actor_dept is not None and staff and staff.department_id is not None and staff.department_id != actor_dept:
+            raise HTTPException(status_code=403, detail="You do not have permission for other departments")
 
 
 def get_or_create_staff_credit(db: Session, staff_id: int) -> StaffCredit:
@@ -134,10 +160,8 @@ def approve_staff_leave(
     if not staff:
         raise HTTPException(status_code=404, detail="Staff record not found")
 
-    # Manager Department Scoping
-    if manager_user.role == Role.manager and manager_user.department_id is not None:
-        if staff.department_id is not None and staff.department_id != manager_user.department_id:
-            raise HTTPException(status_code=403, detail="You do not have permission to approve leaves for other departments")
+    # Manager / HOD Department Scoping
+    _enforce_staff_manager_scope(manager_user, staff)
 
     # Deduct from staff credits
     credit = get_or_create_staff_credit(db, staff.id)
@@ -210,9 +234,7 @@ def reject_staff_leave(
         raise HTTPException(status_code=400, detail=f"Cannot reject leave with status '{leave.status}'")
 
     staff = db.query(OperationalStaff).filter(OperationalStaff.id == leave.staff_id).first()
-    if manager_user.role == Role.manager and manager_user.department_id is not None:
-        if staff and staff.department_id is not None and staff.department_id != manager_user.department_id:
-            raise HTTPException(status_code=403, detail="You do not have permission for this department")
+    _enforce_staff_manager_scope(manager_user, staff)
 
     leave.status = "rejected"
     leave.approved_by_id = manager_user.id
@@ -304,9 +326,7 @@ def adjust_staff_credit(
     if not staff:
         raise HTTPException(status_code=404, detail="Staff record not found")
 
-    if manager_user.role == Role.manager and manager_user.department_id is not None:
-        if staff.department_id is not None and staff.department_id != manager_user.department_id:
-            raise HTTPException(status_code=403, detail="Department access restricted")
+    _enforce_staff_manager_scope(manager_user, staff)
 
     credit = get_or_create_staff_credit(db, staff.id)
     new_balance = round(credit.balance + data.change, 1)
@@ -395,9 +415,7 @@ def update_staff_leave_quota(
     if not staff:
         raise HTTPException(status_code=404, detail="Staff record not found")
 
-    if manager_user.role == Role.manager and manager_user.department_id is not None:
-        if staff.department_id is not None and staff.department_id != manager_user.department_id:
-            raise HTTPException(status_code=403, detail="Department access restricted")
+    _enforce_staff_manager_scope(manager_user, staff)
 
     credit = get_or_create_staff_credit(db, staff.id)
     old_quota = getattr(credit, "annual_quota", DEFAULT_OPENING_BALANCE) or DEFAULT_OPENING_BALANCE

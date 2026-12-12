@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, Enum, DateTime, func
+from sqlalchemy import Column, Integer, String, Text, Boolean, ForeignKey, Enum, DateTime, func, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class RoomType(str, enum.Enum):
@@ -55,6 +56,13 @@ class Room(Base):
     __tablename__ = "rooms"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     room_number = Column(String(50), nullable=False, unique=True, index=True)
     room_name = Column(String(150), nullable=True)
     room_type = Column(Enum(RoomType, name="room_type", create_type=False), default=RoomType.classroom, nullable=False)

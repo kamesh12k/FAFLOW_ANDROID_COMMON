@@ -16,11 +16,13 @@ import json
 import logging
 import threading
 import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.database import get_current_tenant_uuid
 from app.models.governance_rule import BusinessRule, BusinessRuleHistory, PeriodConfig
 from app.models.user import User
 
@@ -45,8 +47,6 @@ BASELINE_RULES: Dict[str, str] = {
     "student_attendance_submission_window_minutes": "15",
     "student_attendance_correction_window_hours": "24",
     "intelligence_student_shortage_threshold": "75.0",
-    "staff_biometric_face_similarity_threshold": "0.50",
-    "staff_geofence_gps_accuracy_threshold": "50.0",
     "leave_same_day_cancellation_cutoff_hour": "10",
     "substitution_action_cutoff_hour": "17",
     "emergency_window_hours": "2",
@@ -62,10 +62,7 @@ BASELINE_RULES: Dict[str, str] = {
 }
 
 # Security hard limits — enforced regardless of DB values
-SECURITY_GATES: Dict[str, Tuple[float, float]] = {
-    "staff_biometric_face_similarity_threshold": (0.40, 0.95),
-    "staff_geofence_gps_accuracy_threshold": (10.0, 150.0),
-}
+SECURITY_GATES: Dict[str, Tuple[float, float]] = {}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # In-Memory TTL Cache
@@ -73,20 +70,19 @@ SECURITY_GATES: Dict[str, Tuple[float, float]] = {
 _CACHE_TTL_SECONDS = 300  # 5 minutes; invalidated immediately on any write
 
 _lock = threading.Lock()
-_rules_cache: Optional[Dict[str, str]] = None
-_periods_cache: Optional[Dict[int, Tuple[str, str]]] = None
-_rules_cache_at: float = 0.0
-_periods_cache_at: float = 0.0
+_rules_cache: Dict[uuid.UUID, Tuple[float, Dict[str, str]]] = {}
+_periods_cache: Dict[uuid.UUID, Tuple[float, Dict[int, Tuple[str, str]]]] = {}
 
 
-def _invalidate_cache() -> None:
-    global _rules_cache, _periods_cache, _rules_cache_at, _periods_cache_at
+def _invalidate_cache(tenant_id: Optional[uuid.UUID] = None) -> None:
     with _lock:
-        _rules_cache = None
-        _periods_cache = None
-        _rules_cache_at = 0.0
-        _periods_cache_at = 0.0
-    logger.debug("Governance rule cache invalidated.")
+        if tenant_id is None:
+            _rules_cache.clear()
+            _periods_cache.clear()
+        else:
+            _rules_cache.pop(tenant_id, None)
+            _periods_cache.pop(tenant_id, None)
+    logger.debug("Governance rule cache invalidated (tenant_id=%s).", tenant_id)
 
 
 def _is_cache_fresh(cache_at: float) -> bool:
@@ -100,17 +96,21 @@ def _is_cache_fresh(cache_at: float) -> bool:
 def get_period_schedule(db: Session) -> Dict[int, Tuple[str, str]]:
     """
     Returns a mapping of period_number → (start_time, end_time) as strings ("HH:MM").
-    Cache-backed; falls back to hardcoded baseline if DB unreachable.
+    Cache-backed per tenant; falls back to hardcoded baseline if DB unreachable.
     """
-    global _periods_cache, _periods_cache_at
+    tenant_id = get_current_tenant_uuid()
     with _lock:
-        if _periods_cache is not None and _is_cache_fresh(_periods_cache_at):
-            return _periods_cache.copy()
+        entry = _periods_cache.get(tenant_id)
+        if entry is not None and _is_cache_fresh(entry[0]):
+            return entry[1].copy()
 
     try:
         rows = (
             db.query(PeriodConfig)
-            .filter(PeriodConfig.is_enabled == True)
+            .filter(
+                PeriodConfig.tenant_id == tenant_id,
+                PeriodConfig.is_enabled == True,
+            )
             .order_by(PeriodConfig.sort_order)
             .all()
         )
@@ -124,16 +124,21 @@ def get_period_schedule(db: Session) -> Dict[int, Tuple[str, str]]:
         schedule = BASELINE_PERIOD_SCHEDULE.copy()
 
     with _lock:
-        _periods_cache = schedule
-        _periods_cache_at = time.monotonic()
+        _periods_cache[tenant_id] = (time.monotonic(), schedule)
 
     return schedule.copy()
 
 
 def get_all_periods(db: Session) -> List[PeriodConfig]:
     """Returns all period config rows (including disabled) for admin UI."""
+    tenant_id = get_current_tenant_uuid()
     try:
-        return db.query(PeriodConfig).order_by(PeriodConfig.sort_order).all()
+        return (
+            db.query(PeriodConfig)
+            .filter(PeriodConfig.tenant_id == tenant_id)
+            .order_by(PeriodConfig.sort_order)
+            .all()
+        )
     except Exception as exc:
         logger.error("Failed to load all periods: %s", exc)
         return []
@@ -171,11 +176,22 @@ def update_periods(
             if s1 < e2 and s2 < e1:
                 raise ValueError(f"Period {n1} and Period {n2} time ranges overlap")
 
+    tenant_id = get_current_tenant_uuid()
     rows = []
     for p in periods:
-        row = db.query(PeriodConfig).filter(PeriodConfig.period_number == p["period_number"]).first()
+        row = (
+            db.query(PeriodConfig)
+            .filter(
+                PeriodConfig.tenant_id == tenant_id,
+                PeriodConfig.period_number == p["period_number"],
+            )
+            .first()
+        )
         if row is None:
-            row = PeriodConfig(period_number=p["period_number"])
+            row = PeriodConfig(
+                tenant_id=tenant_id,
+                period_number=p["period_number"],
+            )
             db.add(row)
         row.name = p.get("name", f"Period {p['period_number']}")
         row.start_time = p["start_time"]
@@ -186,7 +202,7 @@ def update_periods(
         rows.append(row)
 
     db.commit()
-    _invalidate_cache()
+    _invalidate_cache(tenant_id)
     logger.info(
         "Period schedule updated by %s — %d periods saved.",
         actor.name if actor else "System",
@@ -202,14 +218,15 @@ def update_periods(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _load_rules_cache(db: Session) -> Dict[str, str]:
-    """Load all rules into cache, refreshing if stale."""
-    global _rules_cache, _rules_cache_at
+    """Load all rules for the active tenant into cache, refreshing if stale."""
+    tenant_id = get_current_tenant_uuid()
     with _lock:
-        if _rules_cache is not None and _is_cache_fresh(_rules_cache_at):
-            return _rules_cache.copy()
+        entry = _rules_cache.get(tenant_id)
+        if entry is not None and _is_cache_fresh(entry[0]):
+            return entry[1].copy()
 
     try:
-        rows = db.query(BusinessRule).all()
+        rows = db.query(BusinessRule).filter(BusinessRule.tenant_id == tenant_id).all()
         if rows:
             cache = {r.key: r.value for r in rows}
         else:
@@ -220,8 +237,7 @@ def _load_rules_cache(db: Session) -> Dict[str, str]:
         cache = BASELINE_RULES.copy()
 
     with _lock:
-        _rules_cache = cache
-        _rules_cache_at = time.monotonic()
+        _rules_cache[tenant_id] = (time.monotonic(), cache)
 
     return cache.copy()
 
@@ -270,8 +286,9 @@ def get_all_rules(
     search: Optional[str] = None,
 ) -> List[BusinessRule]:
     """Returns all business rules, optionally filtered by category or search term."""
+    tenant_id = get_current_tenant_uuid()
     try:
-        q = db.query(BusinessRule)
+        q = db.query(BusinessRule).filter(BusinessRule.tenant_id == tenant_id)
         if category:
             q = q.filter(BusinessRule.category == category)
         if search:
@@ -289,8 +306,13 @@ def get_all_rules(
 
 def get_rule(db: Session, key: str) -> Optional[BusinessRule]:
     """Returns a single BusinessRule model, or None if not found."""
+    tenant_id = get_current_tenant_uuid()
     try:
-        return db.query(BusinessRule).filter(BusinessRule.key == key).first()
+        return (
+            db.query(BusinessRule)
+            .filter(BusinessRule.tenant_id == tenant_id, BusinessRule.key == key)
+            .first()
+        )
     except Exception as exc:
         logger.error("Failed to get rule '%s': %s", key, exc)
         return None
@@ -374,7 +396,13 @@ def update_rule(
     if not clean_reason or len(clean_reason) < 5:
         raise ValueError("A reason of at least 5 characters is required when changing a business rule.")
 
-    rule = db.query(BusinessRule).filter(BusinessRule.key == key).with_for_update().first()
+    tenant_id = get_current_tenant_uuid()
+    rule = (
+        db.query(BusinessRule)
+        .filter(BusinessRule.tenant_id == tenant_id, BusinessRule.key == key)
+        .with_for_update()
+        .first()
+    )
     if not rule:
         raise LookupError(f"Business rule '{key}' not found.")
 
@@ -384,6 +412,7 @@ def update_rule(
 
     # Write history record
     history = BusinessRuleHistory(
+        tenant_id=rule.tenant_id,
         rule_key=key,
         version=rule.version,
         old_value=old_value,
@@ -403,7 +432,7 @@ def update_rule(
     db.commit()
     db.refresh(rule)
 
-    _invalidate_cache()
+    _invalidate_cache(tenant_id)
 
     logger.info(
         "Business rule '%s' updated: %r → %r (v%d) by %s — reason: %s",
@@ -421,7 +450,13 @@ def reset_rule(
     actor: Optional[User] = None,
 ) -> BusinessRule:
     """Resets a rule to its default_value with audit logging."""
-    rule = db.query(BusinessRule).filter(BusinessRule.key == key).with_for_update().first()
+    tenant_id = get_current_tenant_uuid()
+    rule = (
+        db.query(BusinessRule)
+        .filter(BusinessRule.tenant_id == tenant_id, BusinessRule.key == key)
+        .with_for_update()
+        .first()
+    )
     if not rule:
         raise LookupError(f"Business rule '{key}' not found.")
     return update_rule(db, key, rule.default_value, reason or "Reset to factory default", actor)
@@ -434,8 +469,9 @@ def get_rule_history(
     offset: int = 0,
 ) -> List[BusinessRuleHistory]:
     """Returns change history, optionally filtered by rule key."""
+    tenant_id = get_current_tenant_uuid()
     try:
-        q = db.query(BusinessRuleHistory)
+        q = db.query(BusinessRuleHistory).filter(BusinessRuleHistory.tenant_id == tenant_id)
         if key:
             q = q.filter(BusinessRuleHistory.rule_key == key)
         return q.order_by(BusinessRuleHistory.changed_at.desc()).limit(limit).offset(offset).all()
@@ -451,7 +487,12 @@ def rollback_rule(
     actor: Optional[User] = None,
 ) -> BusinessRule:
     """Restores a rule to the value recorded in a specific history entry."""
-    entry = db.query(BusinessRuleHistory).filter(BusinessRuleHistory.id == history_id).first()
+    tenant_id = get_current_tenant_uuid()
+    entry = (
+        db.query(BusinessRuleHistory)
+        .filter(BusinessRuleHistory.tenant_id == tenant_id, BusinessRuleHistory.id == history_id)
+        .first()
+    )
     if not entry:
         raise LookupError(f"History entry #{history_id} not found.")
     target_value = entry.old_value

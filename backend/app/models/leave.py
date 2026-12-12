@@ -1,9 +1,9 @@
-from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, Date, DateTime, func, CheckConstraint
+from sqlalchemy import Column, Integer, String, Boolean, Float, ForeignKey, Enum, Date, DateTime, func, CheckConstraint, text
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class LeaveStatus(str, enum.Enum):
@@ -37,6 +37,13 @@ class LeaveRequest(Base):
     __tablename__ = "leave_requests"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     teacher_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     leave_policy_id = Column(Integer, ForeignKey("leave_policies.id", ondelete="SET NULL"), nullable=True, index=True)
     date = Column(Date, nullable=False)
@@ -87,6 +94,13 @@ class AlterAssignment(Base):
     __tablename__ = "alter_assignments"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     leave_request_id = Column(Integer, ForeignKey("leave_requests.id", ondelete="CASCADE"), unique=True, nullable=False)
     substitute_teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     assigned_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -122,6 +136,13 @@ class PolicyEnforcementAudit(Base):
     __tablename__ = "policy_enforcement_audit"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     previous_mode = Column(String(20), nullable=False)   # STRICT | ADVISORY
     new_mode = Column(String(20), nullable=False)         # STRICT | ADVISORY

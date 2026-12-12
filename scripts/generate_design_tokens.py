@@ -539,8 +539,6 @@ def main():
         JS_OUT_PATH: generate_js(raw_data, resolved),
         CSS_OUT_PATH: generate_css(raw_data, resolved),
         TAILWIND_OUT_PATH: generate_tailwind_theme(resolved),
-        KT_COLOR_PATH: generate_kt_color(resolved),
-        KT_TOKENS_PATH: generate_kt_tokens(resolved),
     }
 
     if args.check:

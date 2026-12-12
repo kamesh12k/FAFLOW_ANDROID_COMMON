@@ -49,9 +49,9 @@ Simply double-click the desired script to execute it.
 #   Ubuntu: sudo apt install postgresql && sudo systemctl start postgresql
 
 createdb credits_db
-psql -d credits_db -f database/schema.sql  # sets up the full, latest schema directly
-psql -d credits_db -f database/seed.sql    # optional — adds sample teachers/classes so the app isn't empty
 ```
+
+The top-level `database/schema.sql` and `database/seed.sql` are legacy artifacts. Use the current Alembic chain for fresh installs and upgrades; see [database setup](../../database/README.md).
 
 ### 2. Start the backend
 
@@ -65,6 +65,8 @@ cp .env.example .env
 # Open .env and fill in:
 #   DATABASE_URL  — should already match the database you just created
 #   SECRET_KEY    — generate one with: python3 -c "import secrets; print(secrets.token_hex(32))"
+
+alembic upgrade head
 
 python3 preflight_check.py      # catches config mistakes before you start the server
 uvicorn app.main:app --reload --port 8000
@@ -122,18 +124,12 @@ GRANT ALL PRIVILEGES ON DATABASE credits_db TO credits_app;
 ```
 
 ```bash
-psql "<your-connection-string>" -f database/schema.sql
-# Do NOT run seed.sql here — it creates demo accounts you don't want in production.
+cd backend
+alembic upgrade head
+# Do not apply the legacy schema.sql or seed.sql to production.
 ```
 
-Upgrading an existing installation instead of starting fresh? Run whichever migrations bring you up to date:
-```bash
-psql -d credits_db -f database/migrations/002_add_rbac_and_audit.sql   # from v1 to v1.1
-psql -d credits_db -f database/migrations/003_academic_calendar.sql    # from v1.1 to v2
-psql -d credits_db -f database/migrations/004_autonomous_substitution.sql # from v2 to v3
-psql -d credits_db -f database/migrations/005_add_cancelled_leave_status.sql # from v3 to v3.1
-psql -d credits_db -f database/migrations/006_multi_department.sql     # from v3.1 to v3.2 (multi-department)
-```
+Run `alembic upgrade head` for existing installations too, after reviewing pending revisions and verifying a database backup.
 
 **2. Run the backend with a real server process** (not `--reload`, which is dev-only):
 

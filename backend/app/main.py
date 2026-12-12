@@ -1,6 +1,7 @@
 import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -25,319 +26,31 @@ except ImportError:
 from app.core.traffic import traffic_manager
 
 from app.config import settings
-from app.database import Base, engine, SessionLocal, get_db
-import app.models  # ensure all models are registered with Base before create_all
+from app.database import (
+    engine,
+    SessionLocal,
+    get_db,
+    set_rls_context,
+    init_request_rls_state,
+    reset_request_rls_state,
+    DEFAULT_TENANT_STR,
+)
+import app.models  # ensure all models are registered with SQLAlchemy ORM
 
 from app.routes import (
     auth, teachers, timetable, leaves, credits, notifications,
     departments, subjects, classes, rooms, day_order, admin, academic_calendar,
     campus_operations, teacher_substitution, substitutions, principal, manager, staff,
-    backup, governance, data_retention, geofences, attendance, system_control,
+    backup, governance, data_retention, system_control,
     student_attendance, intelligence, class_roll_rules, announcements, policy,
     campus_duties, campus_structure, governance_rules, leave_balances, policy_enforcement,
+    data_import,
 )
 from app.services.admin_service import bootstrap_default_super_admin
 from app.services.governance_service import bootstrap_governance_user
-from sqlalchemy import text
+from sqlalchemy import inspect as sa_inspect, text
 
 logging.basicConfig(level=logging.INFO)
-
-def sync_postgres_enums():
-    """Ensure all required PostgreSQL ENUM types exist and contain all active values.
-    Runs with isolation_level='AUTOCOMMIT' because ALTER TYPE ADD VALUE cannot run inside
-    a multi-statement transaction block in PostgreSQL.
-    """
-    logger = logging.getLogger(__name__)
-    if engine.dialect.name != "postgresql":
-        return
-
-    from sqlalchemy import Enum as SAEnum
-    enums_to_sync: dict[str, list[str]] = {}
-    for table in Base.metadata.sorted_tables:
-        for col in table.columns:
-            if isinstance(col.type, SAEnum) and col.type.name:
-                name = col.type.name
-                values = list(col.type.enums)
-                if name not in enums_to_sync:
-                    enums_to_sync[name] = list(values)
-                else:
-                    for v in values:
-                        if v not in enums_to_sync[name]:
-                            enums_to_sync[name].append(v)
-
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        # Also ensure legacy 'role' type has 'governance' if a pre-existing DB used it
-        legacy_role_exists = conn.execute(
-            text("SELECT 1 FROM pg_type WHERE typname = 'role'")
-        ).scalar()
-        if legacy_role_exists:
-            existing_role_labels = {
-                r[0] for r in conn.execute(
-                    text("SELECT enumlabel FROM pg_enum WHERE enumtypid = (SELECT oid FROM pg_type WHERE typname = 'role')")
-                ).fetchall()
-            }
-            if "governance" not in existing_role_labels:
-                try:
-                    conn.execute(text("ALTER TYPE role ADD VALUE IF NOT EXISTS 'governance'"))
-                    logger.info("Added 'governance' to legacy PostgreSQL enum 'role'.")
-                except Exception as e:
-                    logger.warning("Could not add 'governance' to legacy 'role' enum: %s", e)
-
-        for type_name, values in enums_to_sync.items():
-            type_exists = conn.execute(
-                text("SELECT 1 FROM pg_type WHERE typname = :name"),
-                {"name": type_name}
-            ).scalar()
-
-            if not type_exists:
-                quoted_vals = ", ".join(f"'{v}'" for v in values)
-                sql = f"CREATE TYPE {type_name} AS ENUM ({quoted_vals})"
-                conn.execute(text(sql))
-                logger.info("Created PostgreSQL enum type '%s' with %d values.", type_name, len(values))
-            else:
-                existing_labels = {
-                    r[0] for r in conn.execute(
-                        text("SELECT enumlabel FROM pg_enum WHERE enumtypid = (SELECT oid FROM pg_type WHERE typname = :name)"),
-                        {"name": type_name}
-                    ).fetchall()
-                }
-                for v in values:
-                    if v not in existing_labels:
-                        try:
-                            conn.execute(text(f"ALTER TYPE {type_name} ADD VALUE IF NOT EXISTS '{v}'"))
-                            logger.info("Added value '%s' to PostgreSQL enum '%s'.", v, type_name)
-                        except Exception as e:
-                            logger.warning("Could not add '%s' to %s enum: %s", v, type_name, e)
-
-
-def sync_table_constraints_and_columns():
-    """Sync table constraints and missing columns idempotently.
-    Guarded by table existence checks so it is completely safe on both fresh and existing DBs.
-    """
-    logger = logging.getLogger(__name__)
-    if engine.dialect.name == "postgresql":
-        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            try:
-                conn.execute(text("""
-                    DO $$
-                    BEGIN
-                        -- 1. Users table constraints
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'users'
-                        ) THEN
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'chk_user_department_role'
-                            ) THEN
-                                ALTER TABLE users DROP CONSTRAINT chk_user_department_role;
-                            END IF;
-                            ALTER TABLE users ADD CONSTRAINT chk_user_department_role CHECK (
-                                (role::text IN ('admin', 'teacher') AND department_id IS NOT NULL) OR
-                                (role::text IN ('manager', 'lab_staff', 'non_teaching_staff')) OR
-                                (role::text IN ('system_admin', 'principal', 'governance') AND department_id IS NULL)
-                            );
-
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'chk_user_identity'
-                            ) THEN
-                                ALTER TABLE users DROP CONSTRAINT chk_user_identity;
-                            END IF;
-                            ALTER TABLE users ADD CONSTRAINT chk_user_identity CHECK (
-                                (role::text = 'teacher' AND email IS NOT NULL) OR
-                                (role::text IN ('admin', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance') AND username IS NOT NULL)
-                            );
-
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'chk_admin_level'
-                            ) THEN
-                                ALTER TABLE users DROP CONSTRAINT chk_admin_level;
-                            END IF;
-                            ALTER TABLE users ADD CONSTRAINT chk_admin_level CHECK (
-                                (role::text = 'admin' AND admin_level IS NOT NULL) OR
-                                (role::text IN ('teacher', 'system_admin', 'principal', 'manager', 'lab_staff', 'non_teaching_staff', 'governance') AND admin_level IS NULL)
-                            );
-                        END IF;
-
-                        -- 2. Timetable slots table constraints (allow multi-staff combined classes)
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'timetable_slots'
-                        ) THEN
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'uq_teacher_day_period'
-                            ) THEN
-                                ALTER TABLE timetable_slots DROP CONSTRAINT uq_teacher_day_period;
-                            END IF;
-
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'uq_class_day_period'
-                            ) THEN
-                                ALTER TABLE timetable_slots DROP CONSTRAINT uq_class_day_period;
-                            END IF;
-
-                            IF EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'uq_room_day_period'
-                            ) THEN
-                                ALTER TABLE timetable_slots DROP CONSTRAINT uq_room_day_period;
-                            END IF;
-
-                            IF NOT EXISTS (
-                                SELECT 1 FROM pg_constraint WHERE conname = 'uq_teacher_class_day_period'
-                            ) THEN
-                                ALTER TABLE timetable_slots ADD CONSTRAINT uq_teacher_class_day_period UNIQUE (teacher_id, class_id, day_order, period_number);
-                            END IF;
-                        END IF;
-
-                        -- 3. Ensure default_room_id exists on classes table
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'classes'
-                        ) THEN
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'classes' AND column_name = 'default_room_id'
-                            ) THEN
-                                ALTER TABLE classes ADD COLUMN default_room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL;
-                            END IF;
-                        END IF;
-
-                        -- 4. Ensure only_my_classes column exists on substitution_preferences
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'substitution_preferences'
-                        ) THEN
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'substitution_preferences' AND column_name = 'only_my_classes'
-                            ) THEN
-                                ALTER TABLE substitution_preferences ADD COLUMN only_my_classes BOOLEAN NOT NULL DEFAULT FALSE;
-                            END IF;
-                        END IF;
-
-                        -- 5. Ensure admission_year and updated_at exist on students table
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'students'
-                        ) THEN
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'students' AND column_name = 'admission_year'
-                            ) THEN
-                                ALTER TABLE students ADD COLUMN admission_year INTEGER;
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'students' AND column_name = 'updated_at'
-                            ) THEN
-                                ALTER TABLE students ADD COLUMN updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
-                            END IF;
-                        END IF;
-
-                        -- 6. Ensure policy_version_accepted, policy_accepted_at, onboarding_completed on users table
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'users'
-                        ) THEN
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'policy_version_accepted'
-                            ) THEN
-                                ALTER TABLE users ADD COLUMN policy_version_accepted VARCHAR(20);
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'policy_accepted_at'
-                            ) THEN
-                                ALTER TABLE users ADD COLUMN policy_accepted_at TIMESTAMP WITH TIME ZONE;
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'onboarding_completed'
-                            ) THEN
-                                ALTER TABLE users ADD COLUMN onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE;
-                            END IF;
-                        END IF;
-
-                        -- Leave requests columns for Leave Policies
-                        IF EXISTS (
-                            SELECT 1 FROM information_schema.tables 
-                            WHERE table_schema = 'public' AND table_name = 'leave_requests'
-                        ) THEN
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'leave_requests' AND column_name = 'leave_policy_id'
-                            ) THEN
-                                ALTER TABLE leave_requests ADD COLUMN leave_policy_id INTEGER REFERENCES leave_policies(id) ON DELETE SET NULL;
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'leave_requests' AND column_name = 'consumed_at'
-                            ) THEN
-                                ALTER TABLE leave_requests ADD COLUMN consumed_at TIMESTAMP WITH TIME ZONE;
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'leave_requests' AND column_name = 'document_url'
-                            ) THEN
-                                ALTER TABLE leave_requests ADD COLUMN document_url TEXT;
-                            END IF;
-                            IF NOT EXISTS (
-                                SELECT 1 FROM information_schema.columns
-                                WHERE table_schema = 'public' AND table_name = 'leave_requests' AND column_name = 'ood_details'
-                            ) THEN
-                                ALTER TABLE leave_requests ADD COLUMN ood_details JSONB;
-                            END IF;
-                        END IF;
-
-                        -- 7. High-frequency query path performance indexes
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'attendance_sessions') THEN
-                            CREATE INDEX IF NOT EXISTS idx_attendance_sessions_date_teacher ON attendance_sessions(attendance_date, actual_teacher_id);
-                            CREATE INDEX IF NOT EXISTS idx_attendance_sessions_status_date ON attendance_sessions(status, attendance_date);
-                        END IF;
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'student_attendance') THEN
-                            CREATE INDEX IF NOT EXISTS idx_student_attendance_session_student ON student_attendance(attendance_session_id, student_id);
-                            CREATE INDEX IF NOT EXISTS idx_student_attendance_student_status ON student_attendance(student_id, status);
-                        END IF;
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'students') THEN
-                            CREATE INDEX IF NOT EXISTS idx_students_class_active ON students(class_id, is_active);
-                        END IF;
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'campus_duties') THEN
-                            CREATE INDEX IF NOT EXISTS idx_campus_duties_date_type ON campus_duties(duty_date, duty_type);
-                            CREATE INDEX IF NOT EXISTS idx_campus_duties_dept ON campus_duties(department_id);
-                        END IF;
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'duty_assignments') THEN
-                            CREATE INDEX IF NOT EXISTS idx_duty_assignments_teacher_status ON duty_assignments(teacher_id, status);
-                        END IF;
-                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users') THEN
-                            CREATE INDEX IF NOT EXISTS idx_users_dept_role_active ON users(department_id, role, is_active);
-                        END IF;
-                    END $$;
-                """))
-            except Exception as e:
-                logger.warning("Could not sync PostgreSQL table constraints and columns: %s", e)
-
-    elif engine.dialect.name == "sqlite":
-        with engine.connect() as conn:
-            try:
-                res = conn.execute(text("PRAGMA table_info(classes)")).fetchall()
-                col_names = [r[1] for r in res]
-                if "default_room_id" not in col_names:
-                    conn.execute(text("ALTER TABLE classes ADD COLUMN default_room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL"))
-                    conn.commit()
-                
-                user_res = conn.execute(text("PRAGMA table_info(users)")).fetchall()
-                user_cols = [r[1] for r in user_res]
-                if "policy_version_accepted" not in user_cols:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN policy_version_accepted VARCHAR(20)"))
-                    conn.commit()
-                if "policy_accepted_at" not in user_cols:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN policy_accepted_at TIMESTAMP"))
-                    conn.commit()
-                if "onboarding_completed" not in user_cols:
-                    conn.execute(text("ALTER TABLE users ADD COLUMN onboarding_completed BOOLEAN NOT NULL DEFAULT 0"))
-                    conn.commit()
-            except Exception as e:
-                logger.warning("Could not sync sqlite classes default_room_id or user policy cols: %s", e)
 
 
 def _db_is_ready() -> bool:
@@ -350,77 +63,53 @@ def _db_is_ready() -> bool:
         return False
 
 
-def wait_for_db_and_init(max_wait_seconds: int = 300) -> None:
-    """Wait for PostgreSQL to be ready, then run deterministic 5-stage initialization.
-    Stage 1: Connection probe with exponential backoff
-    Stage 2: PostgreSQL ENUM sync & creation
-    Stage 3: Base.metadata.create_all (create missing tables)
-    Stage 4: Table constraints and column sync
-    Stage 5: Bootstrap default super admin & governance users
+def wait_for_db_and_bootstrap(max_wait_seconds: int = 300) -> None:
+    """Wait for database readiness, verify schema exists, and bootstrap default admin accounts.
+
+    Schema DDL (enums, tables, constraints, indexes, RLS) is managed exclusively
+    by Alembic (`alembic upgrade head`), never mutated at application startup.
     """
     logger = logging.getLogger(__name__)
     poll_interval = 2
     elapsed = 0
 
-    logger.info("Stage 1: Waiting for PostgreSQL to become ready (timeout %ds)…", max_wait_seconds)
+    logger.info("Stage 1: Waiting for database to become ready (timeout %ds)…", max_wait_seconds)
     while not _db_is_ready():
         if elapsed >= max_wait_seconds:
             logger.error(
-                "PostgreSQL did not become ready within %ds. "
+                "Database did not become ready within %ds. "
                 "Startup initialization aborted — check DB connectivity.",
                 max_wait_seconds,
             )
             return
         logger.warning(
-            "PostgreSQL not ready yet. Retrying in %ds… [%ds elapsed / %ds max]",
+            "Database not ready yet. Retrying in %ds… [%ds elapsed / %ds max]",
             poll_interval, elapsed, max_wait_seconds,
         )
         time.sleep(poll_interval)
         elapsed += poll_interval
         poll_interval = min(poll_interval * 2, 10)
 
-    logger.info("PostgreSQL is ready after %ds. Beginning startup initialization.", elapsed)
+    logger.info("Database is ready after %ds. Checking schema & bootstrapping users.", elapsed)
 
-    # Stage 2: ENUM creation & sync (must happen before create_all for PostgreSQL)
-    logger.info("Stage 2: Syncing PostgreSQL ENUM types…")
-    try:
-        sync_postgres_enums()
-    except Exception as e:
-        logger.error("Stage 2 ENUM sync failed: %s", e)
-        raise
+    if not sa_inspect(engine).has_table("users"):
+        logger.error(
+            "Schema not initialized (missing 'users' table). "
+            "Run 'alembic upgrade head' before starting the server."
+        )
+        return
 
-    # Stage 3: Create missing tables (idempotent)
-    logger.info("Stage 3: Creating tables via Base.metadata.create_all…")
-    try:
-        Base.metadata.create_all(bind=engine)
-    except Exception as e:
-        logger.error("Stage 3 Base.metadata.create_all failed: %s", e)
-        raise
-
-    # Stage 4: Sync constraints and schema additions
-    logger.info("Stage 4: Syncing table constraints and column additions…")
-    try:
-        sync_table_constraints_and_columns()
-    except Exception as e:
-        logger.error("Stage 4 constraints sync failed: %s", e)
-        raise
-
-    # Stage 5: Seed default users
-    logger.info("Stage 5: Bootstrapping super admin and governance users…")
+    logger.info("Stage 2: Bootstrapping default system admin and governance users…")
     try:
         with SessionLocal() as _bootstrap_db:
+            set_rls_context(_bootstrap_db, DEFAULT_TENANT_STR, active_role="SYSTEM_ADMIN")
             bootstrap_default_super_admin(_bootstrap_db)
             bootstrap_governance_user(_bootstrap_db)
     except Exception as e:
-        logger.error("Stage 5 bootstrap failed: %s", e)
+        logger.error("User bootstrap failed: %s", e)
         raise
 
-    logger.info("FAFLOW startup database initialization completed successfully.")
-
-
-# Run all DB startup work unless explicitly skipped (e.g. test environments)
-if not os.environ.get("SKIP_DB_INIT"):
-    wait_for_db_and_init()
+    logger.info("FAFLOW startup database bootstrap completed successfully.")
 
 
 # ── Duty Auto-Replace Absent Teacher Scheduler ───────────────────────────────
@@ -431,6 +120,7 @@ def _run_duty_auto_replace():
     try:
         from app.services.campus_duty_service import CampusDutyService
         with SessionLocal() as db:
+            set_rls_context(db, DEFAULT_TENANT_STR, active_role="SYSTEM_ADMIN")
             result = CampusDutyService.auto_replace_absent_teachers(db)
             replaced = result.get("replacements_made", 0)
             unfilled = result.get("unfilled_after", 0)
@@ -441,41 +131,56 @@ def _run_duty_auto_replace():
         _logger.error("Duty auto-replace job failed: %s", e)
 
 
-try:
-    from apscheduler.schedulers.background import BackgroundScheduler
-    from apscheduler.triggers.cron import CronTrigger
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not os.environ.get("SKIP_DB_INIT"):
+        wait_for_db_and_bootstrap()
 
-    _scheduler = BackgroundScheduler(daemon=True)
+    scheduler = None
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
 
-    # Run at 9:00 AM every weekday (Mon-Sat)
-    _scheduler.add_job(
-        _run_duty_auto_replace,
-        CronTrigger(day_of_week="mon-sat", hour=9, minute=0),
-        id="duty_auto_replace_9am",
-        replace_existing=True,
-        misfire_grace_time=300
-    )
+        scheduler = BackgroundScheduler(daemon=True)
 
-    # Run every 10 minutes during working hours to handle pre-break cutoffs
-    _scheduler.add_job(
-        _run_duty_auto_replace,
-        CronTrigger(day_of_week="mon-sat", hour="9-16", minute="*/10"),
-        id="duty_auto_replace_periodic",
-        replace_existing=True,
-        misfire_grace_time=120
-    )
+        # Run at 9:00 AM every weekday (Mon-Sat)
+        scheduler.add_job(
+            _run_duty_auto_replace,
+            CronTrigger(day_of_week="mon-sat", hour=9, minute=0),
+            id="duty_auto_replace_9am",
+            replace_existing=True,
+            misfire_grace_time=300,
+        )
 
-    _scheduler.start()
-    logging.getLogger(__name__).info(
-        "APScheduler started: duty auto-replace at 09:00 and every 10 min (09:00-16:00)."
-    )
-except ImportError:
-    logging.getLogger(__name__).warning(
-        "apscheduler not installed — duty auto-replace scheduler disabled. "
-        "Install with: pip install apscheduler"
-    )
-except Exception as _sched_err:
-    logging.getLogger(__name__).error("Failed to start APScheduler: %s", _sched_err)
+        # Run every 10 minutes during working hours to handle pre-break cutoffs
+        scheduler.add_job(
+            _run_duty_auto_replace,
+            CronTrigger(day_of_week="mon-sat", hour="9-16", minute="*/10"),
+            id="duty_auto_replace_periodic",
+            replace_existing=True,
+            misfire_grace_time=120,
+        )
+
+        scheduler.start()
+        logging.getLogger(__name__).info(
+            "APScheduler started: duty auto-replace at 09:00 and every 10 min (09:00-16:00)."
+        )
+    except ImportError:
+        logging.getLogger(__name__).warning(
+            "apscheduler not installed — duty auto-replace scheduler disabled. "
+            "Install with: pip install apscheduler"
+        )
+    except Exception as _sched_err:
+        logging.getLogger(__name__).error("Failed to start APScheduler: %s", _sched_err)
+
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            try:
+                scheduler.shutdown(wait=False)
+            except Exception:
+                pass
 
 
 
@@ -510,6 +215,7 @@ app = FastAPI(
     title=settings.APP_NAME,
     version="3.0.0",
     description="Manage teacher leave requests, substitute assignments, credit workload balancing, timetables, and the academic calendar (Day Order rotation + holiday management).",
+    lifespan=lifespan,
 )
 from app.core.exceptions import DomainException, domain_exception_handler
 
@@ -545,6 +251,7 @@ async def traffic_logger_middleware(request: Request, call_next):
     start_time = time.time()
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     request.state.request_id = request_id
+    rls_tok = init_request_rls_state()
     status_code = 500
     try:
         response = await call_next(request)
@@ -559,6 +266,7 @@ async def traffic_logger_middleware(request: Request, call_next):
         status_code = 500
         raise e
     finally:
+        reset_request_rls_state(rls_tok)
         process_time_ms = (time.time() - start_time) * 1000
         client_ip = request.client.host if request.client else "unknown"
         path = request.url.path
@@ -594,8 +302,6 @@ ROUTERS = [
     backup.router,
     governance.router,
     data_retention.router,
-    geofences.router,
-    attendance.router,
     system_control.router,  # Milestone 16: Governance Control Plane
     governance_rules.router,  # Milestone 17: Business Rules & Period Config
     student_attendance.router,
@@ -607,6 +313,7 @@ ROUTERS = [
     campus_structure.router,
     leave_balances.router,
     policy_enforcement.router,
+    data_import.router,
 ]
 
 for r in ROUTERS:

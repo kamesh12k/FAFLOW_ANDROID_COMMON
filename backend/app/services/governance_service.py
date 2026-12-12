@@ -28,20 +28,6 @@ GOVERNANCE_DEFAULT_USERNAME = "governence@26022006"
 
 def bootstrap_governance_user(db: Session) -> None:
     """Bootstraps the dedicated Governance / Emergency command user if not present."""
-    # Ensure postgres enum has 'governance' value in autocommit connection before query
-    try:
-        bind = db.get_bind()
-        if bind and bind.dialect.name == "postgresql":
-            with bind.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                for type_name in ("user_role", "role"):
-                    exists = conn.execute(
-                        text("SELECT 1 FROM pg_type WHERE typname = :t"), {"t": type_name}
-                    ).scalar()
-                    if exists:
-                        conn.execute(text(f"ALTER TYPE {type_name} ADD VALUE IF NOT EXISTS 'governance'"))
-    except Exception as e:
-        logger.warning("PostgreSQL enum sync notice: %s", e)
-
     existing = db.query(User).filter(
         (User.username == GOVERNANCE_DEFAULT_USERNAME) | (User.role == Role.governance)
     ).first()

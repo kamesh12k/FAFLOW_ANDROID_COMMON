@@ -116,13 +116,13 @@ Verifies that every API call in the Android and web clients maps to a real OpenA
 ```bash
 cd b:\FAFLOW_UNIFIED
 backend\venv\Scripts\python.exe -X utf8 scripts\ci_contract_check.py \
-  --openapi openapi.yaml \
-  --android android\app\src\main\java\com\governence\faflow \
+  --openapi openapi_generated.yaml \
+  --android B:\app\faflow-teacher-android\app\src\main\kotlin\com\faflow\teacher \
   --frontend frontend\src \
   --report reports\contract_parity.json
 ```
 
-**Current result: PASS — 0 HIGH, 0 MEDIUM** (90 Android + 359 Frontend endpoints vs 653 OpenAPI paths)
+The previous 653-path parity result is historical and used the superseded OpenAPI document. Regenerate `openapi_generated.yaml` and rerun this gate after Android or backend API changes.
 
 ---
 
@@ -162,8 +162,8 @@ cd ..\android
 # Contract parity
 cd ..
 backend\venv\Scripts\python.exe -X utf8 scripts\ci_contract_check.py `
-  --openapi openapi.yaml `
-  --android android\app\src\main\java\com\governence\faflow `
+  --openapi openapi_generated.yaml `
+  --android B:\app\faflow-teacher-android\app\src\main\kotlin\com\faflow\teacher `
   --frontend frontend\src `
   --report reports\contract_parity.json
 ```

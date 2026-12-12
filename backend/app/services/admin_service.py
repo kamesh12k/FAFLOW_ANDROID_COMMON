@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from app.config import settings
 from app.models.user import User, Role, AdminLevel
 from app.models.audit_log import AuditLog
-from app.core.security import hash_password, create_access_token
+from app.core.security import hash_password, create_access_token, build_user_claims
 from app.schemas.admin import FirstLoginSetupRequest, SecondaryAdminCreate
 
 logger = logging.getLogger(__name__)
@@ -100,8 +100,19 @@ def complete_first_login_setup(current_user: User, data: FirstLoginSetupRequest,
     db.commit()
     db.refresh(current_user)
 
-    token = create_access_token({"sub": str(current_user.id), "role": current_user.role})
-    return {"access_token": token, "token_type": "bearer", "user": current_user}
+    claims = build_user_claims(current_user)
+    token = create_access_token(claims)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": current_user,
+        "active_role": claims["active_role"],
+        "roles": claims["roles"],
+        "permissions": claims["permissions"],
+        "tenant_id": claims["tenant_id"],
+        "department_id": claims["department_id"],
+        "expires_in": min(settings.ACCESS_TOKEN_EXPIRE_MINUTES, 15) * 60,
+    }
 
 
 

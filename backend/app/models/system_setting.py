@@ -1,6 +1,7 @@
-from sqlalchemy import Column, String, Text, DateTime, func, Integer, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, String, Text, DateTime, func, Integer, ForeignKey, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import UUID
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 # Single source of truth for valid campus_operations_mode values — both
 # app/services/substitution_service.py and app/schemas/substitution.py
@@ -16,6 +17,13 @@ class SystemSetting(Base):
     __tablename__ = "system_settings"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     key = Column(String(100), nullable=False)
     value = Column(Text, nullable=False)
     department_id = Column(Integer, ForeignKey("departments.id", ondelete="CASCADE"), nullable=True)

@@ -6,7 +6,6 @@ from app.models.subject import Subject
 from app.models.class_ import Class
 from app.models.timetable import TimetableSlot
 from app.models.leave import LeaveRequest, LeaveStatus
-from app.models.staff_attendance import StaffAttendanceRecord
 from app.models.campus_duty import (
     CampusArea, DutyBreakPeriod, CampusDuty, DutyAssignment,
     DutyType, DutyStatus, AssignmentStatus
@@ -56,18 +55,6 @@ def duty_setup(db_session):
         is_active=True
     )
     db_session.add(bp)
-
-    # Check-in attendance for all teachers today
-    today = date.today()
-    for t in teachers:
-        att = StaffAttendanceRecord(
-            user_id=t.id,
-            attendance_date=today,
-            check_in_time=datetime.now(timezone.utc),
-            check_out_time=None
-        )
-        db_session.add(att)
-
     db_session.commit()
 
     return {
@@ -348,15 +335,6 @@ def test_configure_and_assign_block_duties_by_respected_department(db_session, d
     db_session.add(mech_teacher)
     db_session.flush()
 
-    att = StaffAttendanceRecord(
-        user_id=mech_teacher.id,
-        attendance_date=date.today(),
-        check_in_time=datetime.now(timezone.utc),
-        check_out_time=None
-    )
-    db_session.add(att)
-    db_session.flush()
-
     # Create Block B with floors and rooms mapped to CSE
     block_b = CampusBlock(
         name="B Block",
@@ -470,11 +448,15 @@ def test_pending_checkin_teachers_eligible_for_advance_selection(db_session, dut
     teachers = duty_setup["teachers"]
     dept = duty_setup["dept"]
 
-    # Delete attendance records for Teacher 1 to simulate pending check-in
-    db_session.query(StaffAttendanceRecord).filter(
-        StaffAttendanceRecord.user_id == teachers[0].id,
-        StaffAttendanceRecord.attendance_date == today
-    ).delete()
+    # Mark Teacher 1 on approved leave to simulate unavailability
+    db_session.add(LeaveRequest(
+        teacher_id=teachers[0].id,
+        date=today,
+        day_order=1,
+        period_number=1,
+        status=LeaveStatus.approved,
+        reason="Official Leave"
+    ))
     db_session.commit()
 
     duty = CampusDuty(
@@ -491,28 +473,14 @@ def test_pending_checkin_teachers_eligible_for_advance_selection(db_session, dut
     db_session.add(duty)
     db_session.commit()
 
-    # 1. Standard candidate evaluation (for UI picker / advance scheduling)
+    # Teacher 1 on approved leave is excluded
     cand_resp = CampusDutyService.evaluate_candidates(db_session, duty.id, require_checked_in=False)
     t1_cand = next((c for c in cand_resp.candidates if c.teacher_id == teachers[0].id), None)
     assert t1_cand is not None
-    assert t1_cand.is_eligible is True
+    assert t1_cand.is_eligible is False
     assert t1_cand.present_today is False
-    assert t1_cand.score > 0.0
-    assert any("Pending check-in" in r for r in t1_cand.reasons)
-
-    # 2. Strict candidate evaluation (used by emergency auto-replace sweep)
-    cand_resp_strict = CampusDutyService.evaluate_candidates(db_session, duty.id, require_checked_in=True)
-    t1_strict = next((c for c in cand_resp_strict.candidates if c.teacher_id == teachers[0].id), None)
-    assert t1_strict is not None
-    assert t1_strict.is_eligible is False
-    assert t1_strict.score == 0.0
-    assert "not checked in" in t1_strict.exclusion_reason.lower()
-
-    # 3. Manual assignment succeeds for pending check-in teacher
-    assignment = CampusDutyService.manual_assign(db_session, duty.id, teachers[0].id)
-    assert assignment is not None
-    assert assignment.teacher_id == teachers[0].id
-    assert assignment.status == AssignmentStatus.ASSIGNED
+    assert t1_cand.score == 0.0
+    assert "approved leave" in t1_cand.exclusion_reason.lower()
 
 
 def test_auto_replace_absent_teacher_swaps_with_checked_in_candidate(db_session, duty_setup):
@@ -525,13 +493,15 @@ def test_auto_replace_absent_teacher_swaps_with_checked_in_candidate(db_session,
     teachers = duty_setup["teachers"]
     dept = duty_setup["dept"]
 
-    # Teacher 1 is assigned, but has NOT checked in (absent)
-    db_session.query(StaffAttendanceRecord).filter(
-        StaffAttendanceRecord.user_id == teachers[0].id,
-        StaffAttendanceRecord.attendance_date == today
-    ).delete()
-
-    # Teachers 2, 3, 4 ARE checked in (from duty_setup)
+    # Teacher 1 is assigned, but is on approved leave today
+    db_session.add(LeaveRequest(
+        teacher_id=teachers[0].id,
+        date=today,
+        day_order=1,
+        period_number=1,
+        status=LeaveStatus.approved,
+        reason="Medical Leave"
+    ))
     db_session.commit()
 
     duty = CampusDuty(
@@ -569,7 +539,7 @@ def test_auto_replace_absent_teacher_swaps_with_checked_in_candidate(db_session,
     replaced_a = next((a for a in duty.assignments if a.teacher_id == teachers[0].id), None)
     assert replaced_a is not None
     assert replaced_a.status == AssignmentStatus.REPLACED
-    assert "Not checked in" in replaced_a.overridden_reason
+    assert "approved leave" in replaced_a.overridden_reason.lower()
 
     # New active assignment is created for a checked-in teacher
     active_a = next((a for a in duty.assignments if a.status == AssignmentStatus.ASSIGNED), None)
@@ -577,15 +547,21 @@ def test_auto_replace_absent_teacher_swaps_with_checked_in_candidate(db_session,
     assert active_a.teacher_id != teachers[0].id
 
 
-def test_waterfall_auto_swap_when_all_top_candidates_absent(db_session, duty_setup):
+def test_auto_assignment_respects_approved_leave_when_all_faculty_are_absent(db_session, duty_setup):
     today = date.today()
     teachers = duty_setup["teachers"]
     dept = duty_setup["dept"]
 
-    # Delete all attendance records for today so NO teacher has checked in
-    db_session.query(StaffAttendanceRecord).filter(
-        StaffAttendanceRecord.attendance_date == today
-    ).delete()
+    # No faculty member can be assigned while on approved leave.
+    for t in teachers:
+        db_session.add(LeaveRequest(
+            teacher_id=t.id,
+            date=today,
+            day_order=1,
+            period_number=1,
+            status=LeaveStatus.approved,
+            reason="Conference"
+        ))
     db_session.commit()
 
     duty = CampusDuty(
@@ -602,25 +578,15 @@ def test_waterfall_auto_swap_when_all_top_candidates_absent(db_session, duty_set
     db_session.add(duty)
     db_session.commit()
 
-    # Query candidates with require_checked_in=True
     resp = CampusDutyService.evaluate_candidates(db_session, duty.id, require_checked_in=True)
+    assert not resp.fallback_applied
+    assert resp.suggested_candidate_id is None
+    assert {candidate.teacher_id for candidate in resp.candidates} == {teacher.id for teacher in teachers}
+    assert all(not candidate.is_eligible for candidate in resp.candidates)
 
-    # Verify Waterfall auto-swap activated
-    assert resp.fallback_applied is True
-    assert "Waterfall auto-swap" in resp.fallback_message
-    assert resp.suggested_candidate_id is not None
-
-    # Verify candidates are eligible under waterfall rather than all being excluded with Score 0
-    eligible = [c for c in resp.candidates if c.is_eligible]
-    assert len(eligible) > 0
-    assert any("Waterfall Auto-Swap" in r for r in eligible[0].reasons)
-    assert eligible[0].score > 0.0
-
-    # Verify auto_assign_duty successfully fills duty using the waterfall candidate
     assigned_duty = CampusDutyService.auto_assign_duty(db_session, duty.id)
-    active_assignments = [a for a in assigned_duty.assignments if a.status == AssignmentStatus.ASSIGNED]
-    assert len(active_assignments) == 1
-    assert active_assignments[0].teacher_id == resp.suggested_candidate_id
+    assert not any(a.status == AssignmentStatus.ASSIGNED for a in assigned_duty.assignments)
+
 
 
 def test_discipline_duty_belongs_to_block_auto_assign_staff(client, db_session, auth_headers_admin):
@@ -688,10 +654,6 @@ def test_discipline_duty_belongs_to_block_auto_assign_staff(client, db_session, 
 
     db_session.add_all([cse_1, cse_2, cse_leave, ece_conflict, ece_2, mech_fac])
     db_session.flush()
-
-    # Attendance check-in for active teachers
-    for u in [cse_1, cse_2, ece_conflict, ece_2, mech_fac]:
-        db_session.add(StaffAttendanceRecord(user_id=u.id, attendance_date=today, check_in_time=datetime.now(timezone.utc)))
 
     # Approved leave for CSE Faculty 3
     db_session.add(LeaveRequest(teacher_id=cse_leave.id, date=today, day_order=1, period_number=1, status=LeaveStatus.approved, reason="Medical"))
@@ -817,10 +779,6 @@ def test_bug11_duty_generation_integration_all_types(client, db_session, auth_he
     db_session.add_all([t1, t2])
     db_session.flush()
 
-    # Staff attendance
-    db_session.add(StaffAttendanceRecord(user_id=t1.id, attendance_date=test_date, check_in_time=datetime.now(timezone.utc)))
-    db_session.add(StaffAttendanceRecord(user_id=t2.id, attendance_date=test_date, check_in_time=datetime.now(timezone.utc)))
-
     # Break period for discipline duty
     bp = DutyBreakPeriod(
         name="Aero Lunch Break",
@@ -911,6 +869,87 @@ def test_bug11_duty_generation_integration_all_types(client, db_session, auth_he
     assert exam_an_data[0]["room_id"] == rm.id
 
 
+def test_generate_discipline_duties_self_heals_inactive_break_periods(db_session, duty_setup):
+    """Verify that if all break periods were set to is_active=False, generate_discipline_duties self-heals by reactivating them."""
+    # Deactivate all break periods
+    all_bps = db_session.query(DutyBreakPeriod).all()
+    assert len(all_bps) > 0
+    for bp in all_bps:
+        bp.is_active = False
+    db_session.commit()
 
+    # Verify that they are currently inactive
+    assert db_session.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).count() == 0
+
+    # Calling generate_discipline_duties should reactivate them and generate duties
+    today = date.today()
+    duties = CampusDutyService.generate_discipline_duties(db_session, target_date=today, department_id=duty_setup["dept"].id)
+    assert len(duties) >= 1
+    # Check that break periods are now active
+    assert db_session.query(DutyBreakPeriod).filter(DutyBreakPeriod.is_active == True).count() > 0
+
+
+def test_next_6_day_orders_route_order_and_auto_assign_all_null_dept(client, auth_headers_admin, db_session):
+    """Verify that /campus-duties/next-6-day-orders does not collide with /{duty_id} (returns 200 instead of 422),
+    and that auto_assign_all_for_date with department_id=None assigns duties with non-null department_id."""
+    # 1. Route resolution test
+    resp = client.get("/campus-duties/next-6-day-orders", headers=auth_headers_admin)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "day_orders" in data
+    assert len(data["day_orders"]) == 6
+
+    # 2. auto_assign_all_for_date with department_id=None
+    today = date.today()
+    dept = Department(name="Autonomous Scheduling Test Dept", code="AUTODPT")
+    db_session.add(dept)
+    db_session.flush()
+
+    teacher = User(
+        username="autoteacher1",
+        name="Auto Teacher 1",
+        email="autoteacher1@test.edu",
+        password_hash="hash",
+        role=Role.teacher,
+        department_id=dept.id,
+        is_active=True
+    )
+    db_session.add(teacher)
+    db_session.flush()
+
+    bp = DutyBreakPeriod(
+        name="Auto Test Break",
+        start_time=time(11, 15),
+        end_time=time(11, 40),
+        duty_type=DutyType.DISCIPLINE_DUTY.value,
+        required_teachers=1,
+        applicable_day_orders="1,2,3,4,5,6",
+        department_id=dept.id,
+        is_active=True
+    )
+    db_session.add(bp)
+    db_session.flush()
+
+    # Create a duty with a specific department_id
+    duty = CampusDuty(
+        duty_type=DutyType.DISCIPLINE_DUTY,
+        title="Dept Assigned Test Duty",
+        duty_date=today,
+        start_time=time(11, 15),
+        end_time=time(11, 40),
+        break_period_id=bp.id,
+        department_id=dept.id,
+        required_teachers=1,
+        status=DutyStatus.PUBLISHED
+    )
+    db_session.add(duty)
+    db_session.commit()
+    db_session.refresh(duty)
+
+    # Calling auto_assign_all_for_date with department_id=None should NOT filter out duty.department_id == dept.id
+    res = CampusDutyService.auto_assign_all_for_date(db_session, target_date=today, department_id=None)
+    assert res["total_assigned"] >= 1
+    db_session.refresh(duty)
+    assert len(duty.assignments) >= 1
 
 

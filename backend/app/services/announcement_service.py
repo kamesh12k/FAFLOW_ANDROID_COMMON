@@ -8,6 +8,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import or_, and_, func, distinct
 
+from app.core.security import effective_department_id, effective_user_role
+from app.database import get_current_tenant_uuid
 from app.models.user import User, Role
 from app.models.department import Department
 from app.models.audit_log import AuditLog
@@ -62,9 +64,31 @@ def log_audit_action(
         logger.warning("Could not record audit log: %s", e)
 
 
+def _is_elevated_publisher(user: User) -> bool:
+    eff_role = effective_user_role(user)
+    if eff_role in ("PRINCIPAL", "SYSTEM_ADMIN"):
+        return True
+    if eff_role == "ADMIN" and getattr(user, "role", None) == Role.admin and effective_department_id(user) is None:
+        return True
+    return False
+
+
+def _is_elevated_viewer(user: User) -> bool:
+    return _is_elevated_publisher(user) or effective_user_role(user) == "GOVERNANCE"
+
+
+def _hod_department_id(user: User) -> Optional[int]:
+    eff_role = effective_user_role(user)
+    if eff_role in ("ADMIN", "HOD") and not _is_elevated_publisher(user):
+        return effective_department_id(user)
+    return None
+
+
 def can_manage_announcements(user: User) -> bool:
     """True if user role has publishing/creation rights."""
-    return user.role in (Role.principal, Role.system_admin, Role.admin)
+    if _is_elevated_publisher(user):
+        return True
+    return effective_user_role(user) in ("ADMIN", "HOD") and _hod_department_id(user) is not None
 
 
 def can_user_modify_announcement(announcement: Announcement, current_user: User) -> bool:
@@ -74,18 +98,16 @@ def can_user_modify_announcement(announcement: Announcement, current_user: User)
     # Author can always modify their own announcement
     if announcement.created_by_id == current_user.id:
         return True
-    # Principal, System Admin, and Governance have institution-wide authority
-    if current_user.role in (Role.principal, Role.system_admin, Role.governance):
+    # Principal, System Admin, Governance, and College-wide Admin have institution-wide authority
+    if _is_elevated_viewer(current_user):
         return True
-    # College-wide Admin (Role.admin with no specific department_id)
-    if current_user.role == Role.admin and current_user.department_id is None:
-        return True
-    # Department HOD (Role.admin with department_id)
-    if current_user.role == Role.admin and current_user.department_id is not None:
+    # Department HOD (scoped ADMIN/HOD with department_id)
+    hod_dept = _hod_department_id(current_user)
+    if hod_dept is not None:
         target_dept_ids = {t.department_id for t in announcement.targets if t.department_id is not None}
         if announcement.department_id:
             target_dept_ids.add(announcement.department_id)
-        if announcement.department_id == current_user.department_id or current_user.department_id in target_dept_ids:
+        if announcement.department_id == hod_dept or hod_dept in target_dept_ids:
             return True
     return False
 
@@ -111,9 +133,7 @@ def validate_target_permissions(
     t_type = target_type.upper().strip()
 
     # Principal, System Admin, and College-wide Admin have college-wide privileges
-    if current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    ):
+    if _is_elevated_publisher(current_user):
         if t_type == "COLLEGE":
             return "COLLEGE", [], []
         elif t_type in ("DEPARTMENT", "MULTIPLE_DEPARTMENTS"):
@@ -126,9 +146,9 @@ def validate_target_permissions(
             return "USER", [], user_ids
         return "COLLEGE", [], []
 
-    # HOD (admin with department_id)
-    if current_user.role == Role.admin and current_user.department_id is not None:
-        hod_dept_id = current_user.department_id
+    # HOD (scoped ADMIN/HOD with department_id)
+    hod_dept_id = _hod_department_id(current_user)
+    if hod_dept_id is not None:
 
         if t_type == "COLLEGE":
             raise HTTPException(
@@ -189,14 +209,14 @@ def create_announcement(
         pub_at = data.scheduled_at
 
     announcement = Announcement(
-        tenant_id="default",
+        tenant_id=get_current_tenant_uuid(),
         title=data.title.strip(),
         body=data.body.strip(),
         type=data.type.value if hasattr(data.type, "value") else str(data.type),
         priority=data.priority.value if hasattr(data.priority, "value") else str(data.priority),
         status=status_val,
         created_by_id=current_user.id,
-        department_id=current_user.department_id if current_user.role == Role.admin else None,
+        department_id=_hod_department_id(current_user),
         target_summary=normalized_type,
         is_pinned=data.is_pinned,
         requires_acknowledgement=data.requires_acknowledgement,
@@ -306,9 +326,7 @@ def get_visible_announcements_query(db: Session, current_user: User):
     now = datetime.now(timezone.utc)
 
     # Principal, System Admin, Governance, and College Admin have global visibility of all non-deleted
-    if current_user.role in (Role.system_admin, Role.principal, Role.governance) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    ):
+    if _is_elevated_viewer(current_user):
         return db.query(Announcement).filter(
             Announcement.status != AnnouncementStatus.DELETED.value,
         )
@@ -332,11 +350,12 @@ def get_visible_announcements_query(db: Session, current_user: User):
         and_(base_published, user_target),
     ]
 
-    if current_user.department_id:
+    actor_dept = effective_department_id(current_user)
+    if actor_dept is not None:
         dept_target = Announcement.targets.any(
             and_(
                 AnnouncementTarget.target_type == TargetType.DEPARTMENT.value,
-                AnnouncementTarget.department_id == current_user.department_id,
+                AnnouncementTarget.department_id == actor_dept,
             )
         )
         conditions.append(and_(base_published, dept_target))
@@ -487,7 +506,7 @@ def list_announcements(
         results.append(
             AnnouncementListItemOut(
                 id=a.id,
-                tenant_id=a.tenant_id,
+                tenant_id=str(a.tenant_id),
                 title=a.title,
                 body_snippet=body_snippet,
                 type=a.type,
@@ -540,9 +559,7 @@ def get_announcement_detail(db: Session, current_user: User, announcement_id: in
         raise HTTPException(status_code=404, detail="Announcement not found.")
 
     # Validate visibility for non-admin users
-    if current_user.role not in (Role.system_admin, Role.principal, Role.governance) and not (
-        current_user.role == Role.admin and current_user.department_id is None
-    ):
+    if not _is_elevated_viewer(current_user):
         if announcement.created_by_id != current_user.id:
             if announcement.status != AnnouncementStatus.PUBLISHED.value:
                 raise HTTPException(status_code=403, detail="This announcement is not published.")
@@ -625,7 +642,7 @@ def get_announcement_detail(db: Session, current_user: User, announcement_id: in
 
     return AnnouncementDetailOut(
         id=announcement.id,
-        tenant_id=announcement.tenant_id,
+        tenant_id=str(announcement.tenant_id),
         title=announcement.title,
         body=announcement.body,
         type=announcement.type,
@@ -876,13 +893,11 @@ def get_conversation_messages(db: Session, current_user: User, announcement_id: 
             )
         )
 
-    is_admin = current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    )
+    is_admin = _is_elevated_publisher(current_user)
+    hod_dept = _hod_department_id(current_user)
     is_dept_hod = (
-        current_user.role == Role.admin and
-        current_user.department_id is not None and
-        announcement.department_id == current_user.department_id
+        hod_dept is not None and
+        announcement.department_id == hod_dept
     )
 
     out_map: Dict[int, MessageOut] = {}
@@ -1047,7 +1062,10 @@ def add_message(
 
     # Return formatted MessageOut
     author_name = current_user.name
-    author_role = current_user.role.value.replace("_", " ").title()
+    eff_role_label = effective_user_role(current_user) or (
+        current_user.role.value if hasattr(current_user.role, "value") else str(current_user.role)
+    )
+    author_role = eff_role_label.lower().replace("_", " ").title()
     author_dept = current_user.department
 
     return MessageOut(
@@ -1080,13 +1098,11 @@ def delete_message(db: Session, current_user: User, message_id: int) -> bool:
         raise HTTPException(status_code=404, detail="Message not found.")
 
     is_author = msg.author_id == current_user.id
-    is_admin = current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    )
+    is_admin = _is_elevated_publisher(current_user)
+    hod_dept = _hod_department_id(current_user)
     is_dept_hod = (
-        current_user.role == Role.admin and
-        current_user.department_id is not None and
-        msg.announcement and msg.announcement.department_id == current_user.department_id
+        hod_dept is not None and
+        msg.announcement and msg.announcement.department_id == hod_dept
     )
 
     if not (is_author or is_admin or is_dept_hod):
@@ -1113,13 +1129,11 @@ def toggle_pin_message(db: Session, current_user: User, message_id: int) -> bool
     if not msg:
         raise HTTPException(status_code=404, detail="Message not found.")
 
-    is_admin = current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    )
+    is_admin = _is_elevated_publisher(current_user)
+    hod_dept = _hod_department_id(current_user)
     is_dept_hod = (
-        current_user.role == Role.admin and
-        current_user.department_id is not None and
-        msg.announcement and msg.announcement.department_id == current_user.department_id
+        hod_dept is not None and
+        msg.announcement and msg.announcement.department_id == hod_dept
     )
 
     if not (is_admin or is_dept_hod):
@@ -1262,9 +1276,7 @@ def get_candidate_directory(db: Session, current_user: User) -> CandidateDirecto
     if not can_manage_announcements(current_user):
         raise HTTPException(status_code=403, detail="Permission denied.")
 
-    if current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    ):
+    if _is_elevated_publisher(current_user):
         departments = db.query(Department).order_by(Department.name.asc()).all()
         faculty = db.query(User).filter(
             User.role.in_([Role.teacher, Role.admin]),
@@ -1272,9 +1284,12 @@ def get_candidate_directory(db: Session, current_user: User) -> CandidateDirecto
         ).order_by(User.name.asc()).all()
     else:
         # HOD: only their own department
-        departments = db.query(Department).filter(Department.id == current_user.department_id).all()
+        hod_dept = _hod_department_id(current_user)
+        if hod_dept is None:
+            raise HTTPException(status_code=403, detail="Department context is required.")
+        departments = db.query(Department).filter(Department.id == hod_dept).all()
         faculty = db.query(User).filter(
-            User.department_id == current_user.department_id,
+            User.department_id == hod_dept,
             User.role.in_([Role.teacher, Role.admin]),
             User.is_active == True,  # noqa: E712
         ).order_by(User.name.asc()).all()
@@ -1318,9 +1333,7 @@ def get_mention_candidates(
         raise HTTPException(status_code=404, detail="Announcement not found.")
 
     # Validate that current_user has access to view/participate in this announcement
-    if current_user.role not in (Role.system_admin, Role.principal, Role.governance) and not (
-        current_user.role == Role.admin and current_user.department_id is None
-    ):
+    if not _is_elevated_viewer(current_user):
         if announcement.created_by_id != current_user.id:
             recipients = resolve_recipient_user_ids(db, announcement)
             if current_user.id not in recipients:
@@ -1332,15 +1345,14 @@ def get_mention_candidates(
         User.role.in_([Role.teacher, Role.admin, Role.principal, Role.system_admin]),
     )
 
-    is_elevated = current_user.role in (Role.principal, Role.system_admin) or (
-        current_user.role == Role.admin and current_user.department_id is None
-    )
+    is_elevated = _is_elevated_publisher(current_user)
     is_college_wide = announcement.target_summary == "COLLEGE"
 
+    actor_dept = effective_department_id(current_user)
     if not is_elevated and not is_college_wide:
         allowed_dept_ids = set()
-        if current_user.department_id:
-            allowed_dept_ids.add(current_user.department_id)
+        if actor_dept is not None:
+            allowed_dept_ids.add(actor_dept)
         if announcement.department_id:
             allowed_dept_ids.add(announcement.department_id)
 
@@ -1359,8 +1371,8 @@ def get_mention_candidates(
 
         if filter_conditions:
             faculty_query = faculty_query.filter(or_(*filter_conditions))
-        elif current_user.department_id:
-            faculty_query = faculty_query.filter(User.department_id == current_user.department_id)
+        elif actor_dept is not None:
+            faculty_query = faculty_query.filter(User.department_id == actor_dept)
 
     # Search filtering
     if query and query.strip():

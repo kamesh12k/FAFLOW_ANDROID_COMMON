@@ -5,6 +5,7 @@ from typing import Optional, List, Dict, Any
 from sqlalchemy import func, desc
 from sqlalchemy.orm import Session
 
+from app.core.security import effective_department_id, effective_user_role
 from app.database import SessionLocal
 from app.models.academic_intelligence import (
     AcademicIntelligenceEvent,
@@ -509,9 +510,18 @@ class AcademicIntelligenceService:
         if not ev:
             return None
 
-        # Department scoping for HOD
-        if user.role == Role.admin and user.department_id:
-            if ev.department_id != user.department_id:
+        # Role and department scoping
+        eff_role = effective_user_role(user)
+        if eff_role not in {"PRINCIPAL", "SYSTEM_ADMIN", "GOVERNANCE", "ADMIN", "HOD", "MANAGER"}:
+            return None
+        actor_dept = effective_department_id(user)
+        if eff_role in {"ADMIN", "HOD"}:
+            if actor_dept is None or ev.department_id != actor_dept:
+                return None
+        elif eff_role == "MANAGER":
+            if (actor_dept is None and getattr(user, "role", None) != Role.manager) or (
+                actor_dept is not None and ev.department_id != actor_dept
+            ):
                 return None
 
         ev.state = IntelligenceEventState.acknowledged

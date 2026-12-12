@@ -1,8 +1,9 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, Enum, Date, DateTime, Text, func
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, Enum, Date, DateTime, Text, func, text
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 import enum
 
-from app.database import Base
+from app.database import Base, DEFAULT_TENANT_STR, get_current_tenant_uuid
 
 
 class StaffLeaveType(str, enum.Enum):
@@ -25,6 +26,13 @@ class StaffLeaveRequest(Base):
     __tablename__ = "staff_leave_requests"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     staff_id = Column(Integer, ForeignKey("operational_staff.id", ondelete="CASCADE"), nullable=False, index=True)
     start_date = Column(Date, nullable=False, index=True)
     end_date = Column(Date, nullable=False, index=True)
@@ -48,6 +56,13 @@ class StaffCredit(Base):
     __tablename__ = "staff_credits"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     staff_id = Column(Integer, ForeignKey("operational_staff.id", ondelete="CASCADE"), unique=True, nullable=False, index=True)
     annual_quota = Column(Float, default=12.0, nullable=False)
     balance = Column(Float, default=12.0, nullable=False)
@@ -62,6 +77,13 @@ class StaffCreditTransaction(Base):
     __tablename__ = "staff_credit_transactions"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(
+        UUID(as_uuid=True),
+        nullable=False,
+        default=get_current_tenant_uuid,
+        server_default=text(f"'{DEFAULT_TENANT_STR}'"),
+        index=True,
+    )
     staff_id = Column(Integer, ForeignKey("operational_staff.id", ondelete="CASCADE"), nullable=False, index=True)
     change = Column(Float, nullable=False)  # e.g. -1.0, +1.0
     balance_after = Column(Float, nullable=False)

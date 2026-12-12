@@ -301,3 +301,135 @@ def teacher_reset_preferences(db: Session, teacher_id: int) -> None:
         db, teacher_id, "preferences.teacher_reset", "substitution_preference", pref.id if pref.id else None, {}
     )
     db.commit()
+
+
+def teacher_get_incoming_assignments(
+    db: Session,
+    substitute_id: int,
+    include_expired: bool = False,
+) -> list[dict]:
+    """Return substitution assignments assigned to this teacher (incoming coverage requests)."""
+    from app.models.timetable import TimetableSlot
+
+    assignments = (
+        db.query(AlterAssignment)
+        .join(LeaveRequest, AlterAssignment.leave_request_id == LeaveRequest.id)
+        .filter(
+            AlterAssignment.substitute_teacher_id == substitute_id,
+            LeaveRequest.status == LeaveStatus.approved,
+        )
+        .order_by(LeaveRequest.date.desc(), LeaveRequest.period_number)
+        .all()
+    )
+
+    results = []
+    for assignment in assignments:
+        leave = assignment.leave_request
+        expired = is_substitution_expired(leave.date)
+        if expired and not include_expired:
+            continue
+
+        slot = (
+            db.query(TimetableSlot)
+            .filter(
+                TimetableSlot.teacher_id == leave.teacher_id,
+                TimetableSlot.day_order == leave.day_order,
+                TimetableSlot.period_number == leave.period_number,
+            )
+            .first()
+        )
+        class_name = None
+        subject_name = None
+        if slot:
+            if getattr(slot, "school_class", None):
+                class_name = f"{slot.school_class.name} {slot.school_class.section or ''}".strip()
+            if getattr(slot, "subject", None):
+                subject_name = slot.subject.name
+
+        response_status = (
+            "accepted" if assignment.is_locked else ("expired" if expired else "pending")
+        )
+        results.append(
+            {
+                "assignment_id": assignment.id,
+                "leave_request_id": leave.id,
+                "date": leave.date,
+                "day_order": leave.day_order,
+                "period_number": leave.period_number,
+                "class_name": class_name,
+                "subject_name": subject_name,
+                "reason": leave.reason,
+                "original_teacher": leave.teacher,
+                "is_locked": assignment.is_locked,
+                "is_expired": expired,
+                "response_status": response_status,
+                "assigned_at": assignment.assigned_at,
+            }
+        )
+    return results
+
+
+def teacher_accept_assignment(db: Session, assignment_id: int, substitute_id: int) -> AlterAssignment:
+    """Confirm and lock an incoming substitution assignment for the assigned substitute teacher."""
+    assignment = (
+        db.query(AlterAssignment)
+        .filter(
+            AlterAssignment.id == assignment_id,
+            AlterAssignment.substitute_teacher_id == substitute_id,
+        )
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Substitution assignment not found")
+    leave = assignment.leave_request
+    if is_substitution_expired(leave.date):
+        raise HTTPException(status_code=400, detail="Cannot accept an expired substitution")
+
+    assignment.is_locked = True
+    log_audit_event(
+        db,
+        substitute_id,
+        "substitution.teacher_accepted",
+        "alter_assignment",
+        assignment.id,
+        {"leave_request_id": leave.id},
+    )
+    db.commit()
+    db.refresh(assignment)
+    return assignment
+
+
+def teacher_decline_assignment(db: Session, assignment_id: int, substitute_id: int) -> dict:
+    """Decline an incoming substitution assignment, freeing the leave for another substitute."""
+    assignment = (
+        db.query(AlterAssignment)
+        .filter(
+            AlterAssignment.id == assignment_id,
+            AlterAssignment.substitute_teacher_id == substitute_id,
+        )
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Substitution assignment not found")
+    leave = assignment.leave_request
+    if is_substitution_expired(leave.date):
+        raise HTTPException(status_code=400, detail="Cannot decline an expired substitution")
+    if assignment.is_locked:
+        raise HTTPException(status_code=400, detail="Cannot decline an already accepted/locked substitution")
+
+    actor = db.query(User).filter(User.id == substitute_id).first()
+    if not actor:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+
+    leave_id = leave.id
+    leave_service.undo_assignment(leave_id, actor, db, leave.teacher.department_id)
+    log_audit_event(
+        db,
+        substitute_id,
+        "substitution.teacher_declined",
+        "leave_request",
+        leave_id,
+        {"assignment_id": assignment_id},
+    )
+    db.commit()
+    return {"ok": True, "leave_request_id": leave_id}

@@ -37,7 +37,7 @@ export default function Register() {
         department: form.department || null,
         department_id: form.department_id ? parseInt(form.department_id, 10) : null,
       })
-      login(data.access_token, data.user)
+      login(data)
       navigate('/teacher/dashboard')
     } catch (err) {
       setError(err.response?.data?.detail || 'Registration failed.')
