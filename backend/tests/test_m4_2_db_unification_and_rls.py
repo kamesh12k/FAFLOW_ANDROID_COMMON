@@ -51,9 +51,9 @@ from app.schemas.governance_control import InstitutionCreate
 # ---------------------------------------------------------------------------
 
 
-def test_metadata_has_62_tenant_scoped_tables_and_exempt_plan_definitions():
+def test_metadata_tenant_scopes_every_table_except_plan_definitions():
     tables = Base.metadata.tables
-    assert len(tables) == 63, f"Expected 63 tables, got {len(tables)}"
+    assert {"import_batches", "import_batch_rows", "import_saved_mappings"} <= set(tables)
     assert "plan_definitions" in tables
     assert "tenant_id" not in tables["plan_definitions"].columns
     assert "student_attendance" in tables

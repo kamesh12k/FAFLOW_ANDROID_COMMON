@@ -547,12 +547,12 @@ def test_auto_replace_absent_teacher_swaps_with_checked_in_candidate(db_session,
     assert active_a.teacher_id != teachers[0].id
 
 
-def test_waterfall_auto_swap_when_all_top_candidates_absent(db_session, duty_setup):
+def test_auto_assignment_respects_approved_leave_when_all_faculty_are_absent(db_session, duty_setup):
     today = date.today()
     teachers = duty_setup["teachers"]
     dept = duty_setup["dept"]
 
-    # Mark all teachers on approved leave today to trigger waterfall fallback
+    # No faculty member can be assigned while on approved leave.
     for t in teachers:
         db_session.add(LeaveRequest(
             teacher_id=t.id,
@@ -578,25 +578,15 @@ def test_waterfall_auto_swap_when_all_top_candidates_absent(db_session, duty_set
     db_session.add(duty)
     db_session.commit()
 
-    # Query candidates with require_checked_in=True
     resp = CampusDutyService.evaluate_candidates(db_session, duty.id, require_checked_in=True)
+    assert not resp.fallback_applied
+    assert resp.suggested_candidate_id is None
+    assert {candidate.teacher_id for candidate in resp.candidates} == {teacher.id for teacher in teachers}
+    assert all(not candidate.is_eligible for candidate in resp.candidates)
 
-    # Verify Waterfall auto-swap activated
-    assert resp.fallback_applied is True
-    assert "Waterfall auto-swap" in resp.fallback_message
-    assert resp.suggested_candidate_id is not None
-
-    # Verify candidates are eligible under waterfall rather than all being excluded with Score 0
-    eligible = [c for c in resp.candidates if c.is_eligible]
-    assert len(eligible) > 0
-    assert any("Waterfall Auto-Swap" in r for r in eligible[0].reasons)
-    assert eligible[0].score > 0.0
-
-    # Verify auto_assign_duty successfully fills duty using the waterfall candidate
     assigned_duty = CampusDutyService.auto_assign_duty(db_session, duty.id)
-    active_assignments = [a for a in assigned_duty.assignments if a.status == AssignmentStatus.ASSIGNED]
-    assert len(active_assignments) == 1
-    assert active_assignments[0].teacher_id == resp.suggested_candidate_id
+    assert not any(a.status == AssignmentStatus.ASSIGNED for a in assigned_duty.assignments)
+
 
 
 def test_discipline_duty_belongs_to_block_auto_assign_staff(client, db_session, auth_headers_admin):

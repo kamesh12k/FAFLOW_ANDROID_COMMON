@@ -45,7 +45,7 @@ MAGIC_SIGNATURES = {
 
 def sanitize_filename(filename: str) -> str:
     """Strips directory traversal, dangerous characters, and trims filename."""
-    name = Path(filename).name
+    name = Path(filename.replace("\\", "/")).name
     # Strip null bytes and non-printable chars
     name = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name)
     # Allow alphanumeric, dashes, underscores, dots, and spaces
